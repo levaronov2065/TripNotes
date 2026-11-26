@@ -18,8 +18,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.example.tripnotes.data.models.
-import com.example.tripnotes.data.models.
+import com.example.tripnotes.data.models.ActivityType
 import com.example.tripnotes.data.models.Location
 import com.example.tripnotes.data.models.RouteItem
 import com.example.tripnotes.ui.theme.Background
