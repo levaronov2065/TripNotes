@@ -1,1 +1,31 @@
-/build
+# Gradle
+.gradle/
+build/
+
+# Kotlin
+.kotlin/
+
+# Локальные настройки Android SDK
+local.properties
+
+# Логи и результаты сборки
+*.log
+*.apk
+*.aab
+output-metadata.json
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+misc.xml
+deploymentTargetDropDown.xml
+render.experimental.xml
+
+# Подписи и секреты
+*.jks
+*.keystore
+google-services.json
+*.hprof

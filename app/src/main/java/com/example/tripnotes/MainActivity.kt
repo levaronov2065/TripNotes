@@ -3,37 +3,21 @@ package com.example.tripnotes
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.runtime.Composable
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.rememberNavController
-import androidx.navigation.compose.composable
+import androidx.activity.enableEdgeToEdge
+import com.example.tripnotes.navigation.TripNotesNavGraph
+import com.example.tripnotes.ui.screens.HomeScreen
+import com.example.tripnotes.ui.screens.MapScreen
+import com.example.tripnotes.ui.theme.TripNotesTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         setContent {
-            TripNotesApp()
-        }
-    }
-}
-
-@Composable
-fun TripNotesApp() {
-    val navController = rememberNavController()
-
-    NavHost(
-        navController = navController,
-        startDestination = "createTrip"
-    ) {
-        composable(route = "createTrip") {
-            CreateTripScreen(
-                onContinue = {
-                    navController.navigate("processing")
-                }
-            )
-        }
-        composable(route = "processing") {
-            ProcessingScreen()
+            TripNotesTheme {
+//                MapScreen()
+                TripNotesNavGraph()
+            }
         }
     }
 }
