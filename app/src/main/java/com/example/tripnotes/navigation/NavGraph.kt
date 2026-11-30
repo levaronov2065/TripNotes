@@ -6,11 +6,21 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import com.example.tripnotes.ui.screens.CreateTripScreen
-import com.example.tripnotes.ui.screens.HomeScreen
+import com.example.tripnotes.ui.screens.createtrip.CreateTripScreen
+import com.example.tripnotes.ui.screens.home.HomeScreen
+import com.example.tripnotes.ui.screens.home.HomeViewModel
+import com.example.tripnotes.ui.screens.home.HomeViewModelFactory
+import com.example.tripnotes.ui.screens.AuthScreen
+import com.example.tripnotes.ui.screens.createtrip.CreateTripViewModel
+import com.example.tripnotes.ui.screens.createtrip.CreateTripViewModelFactory
 
 @Composable
 fun TripNotesNavGraph() {
@@ -20,7 +30,7 @@ fun TripNotesNavGraph() {
 
     NavHost(
         navController = navController,
-        startDestination = Routes.HOME,
+        startDestination = Routes.AUTH,
 
         enterTransition = {
             slideInHorizontally(
@@ -48,17 +58,56 @@ fun TripNotesNavGraph() {
         }
     ) {
         composable(Routes.HOME) {
+            val context = LocalContext.current
+            val viewModel: HomeViewModel = viewModel(
+                factory = HomeViewModelFactory(context)
+            )
+
+            val state by viewModel.state.collectAsStateWithLifecycle()
+
+            LaunchedEffect(Unit) {
+                viewModel.loadTrips()
+            }
+
             HomeScreen(
-                onProfileClick = { /* позже */ },
-                onCreateTripClick = { navigator.goToCreateTrip() },
-                onTripClick = { tripId -> /* позже, когда будет TripScreen */ }
+                state = state,
+                onProfileClick = {
+//                    navigator.goToProfile()
+                },
+                onCreateTripClick = {
+                    navigator.goToCreateTrip()
+                },
+                onTripClick = {
+//                    navigator.goToTrip(tripId)
+                },
+                onRetryClick = {
+                    viewModel.loadTrips()
+                }
             )
         }
 
         composable(Routes.CREATE_TRIP) {
+            val context = LocalContext.current
+            val viewModel: CreateTripViewModel = viewModel(
+                factory = CreateTripViewModelFactory(context)
+            )
+            val state by viewModel.state.collectAsStateWithLifecycle()
+
             CreateTripScreen(
                 onBackClick = { navigator.goBack() },
-//                onTripCreated = { /* позже, когда будет TripScreen */ }
+                isSaving = state.isSaving,
+                error = state.error,
+                onTripCreated = { city, startDate, endDate ->
+                    viewModel.createTrip(city, startDate, endDate) {navigator.goBack()}
+                }
+            )
+        }
+
+        composable(Routes.AUTH) {
+            AuthScreen(
+                onAuthSuccess = {
+                    navigator.goToHome()
+                }
             )
         }
     }

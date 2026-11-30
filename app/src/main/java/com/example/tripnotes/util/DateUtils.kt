@@ -1,36 +1,37 @@
 package com.example.tripnotes.util
 
 import java.text.SimpleDateFormat
-import java.util.Calendar
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
-private val dateFormatter = SimpleDateFormat("dd.MM.yyyy", Locale.getDefault())
+private val dateFormatter = SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()).apply {
+    timeZone = TimeZone.getTimeZone("UTC")
+}
 
 fun formatRange(start: Long, end: Long): String =
     "${dateFormatter.format(Date(start))} - ${dateFormatter.format(Date(end))}"
 
-/** Начало UTC-дня для значения из DatePicker (там всё в UTC-полночь). */
+/** Начало UTC-дня для значения из DatePicker. */
 fun utcDayStart(millis: Long): Long =
-    Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
-        timeInMillis = millis
-        set(Calendar.HOUR_OF_DAY, 0)
-        set(Calendar.MINUTE, 0)
-        set(Calendar.SECOND, 0)
-        set(Calendar.MILLISECOND, 0)
-    }.timeInMillis
+    Instant.ofEpochMilli(millis)
+        .atZone(ZoneOffset.UTC)
+        .toLocalDate()
+        .atStartOfDay(ZoneOffset.UTC)
+        .toInstant()
+        .toEpochMilli()
 
-fun tomorrowUtcDayStart(): Long {
-    val today = Calendar.getInstance().apply {
-        set(Calendar.HOUR_OF_DAY, 0)
-        set(Calendar.MINUTE, 0)
-        set(Calendar.SECOND, 0)
-        set(Calendar.MILLISECOND, 0)
-    }.timeInMillis
-    val tomorrow = Calendar.getInstance().apply {
-        timeInMillis = today
-        add(Calendar.DAY_OF_MONTH, 1)
-    }.timeInMillis
-    return utcDayStart(tomorrow)
-}
+/** Завтрашний день пользователя как UTC-полночь (формат DatePicker). */
+fun tomorrowUtcDayStart(): Long =
+    LocalDate.now()
+        .plusDays(1)
+        .atStartOfDay(ZoneOffset.UTC)
+        .toInstant()
+        .toEpochMilli()
+
+/** UTC-миллисекунды из DatePicker -> "yyyy-MM-dd" для колонки date в Supabase. */
+fun utcMillisToIsoDate(millis: Long): String =
+    Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate().toString()

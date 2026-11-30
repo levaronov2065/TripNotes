@@ -10,6 +10,14 @@ class Navigator(
         navController.navigate(Routes.CREATE_TRIP)
     }
 
+    fun goToAuth() {
+        navController.navigate(Routes.AUTH)
+    }
+
+    fun goToHome() {
+        navController.navigate(Routes.HOME)
+    }
+
     fun goBack() {
         navController.popBackStack()
     }
