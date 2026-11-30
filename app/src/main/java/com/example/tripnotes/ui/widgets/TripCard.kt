@@ -12,7 +12,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
-import com.example.tripnotes.domain.model.Trip
+import com.example.tripnotes.data.models.Trip
 
 @Composable
 fun TripCard(
@@ -47,7 +47,7 @@ fun TripCard(
 
             Column {
                 Text(
-                    text = "${trip.city}, ${trip.country}",
+                    text = "${trip.cityHint?.city}",
                     style = MaterialTheme.typography.bodyLarge
                 )
                 Text(
