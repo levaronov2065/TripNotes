@@ -19,19 +19,49 @@ class TripsRepository(context: Context) {
             .decodeList<Trip>()
     }
 
-    suspend fun createTrip(city: String, startDate: String, endDate: String) {
+    suspend fun createTrip(
+        city: CityHint,
+        startDate: String,
+        endDate: String
+    ) {
         val userId = supabase.auth.currentUserOrNull()?.id
             ?: error("Пользователь не авторизован")
 
         supabase.from("trips").insert(
             NewTrip(
                 userId = userId,
-                title = city,
+                title = city.city,
                 startDate = startDate,
                 endDate = endDate,
-                cityHint = CityHint(city = city)
+                cityHint = city
             )
         )
     }
 
+    suspend fun getTripById(tripId: String): Trip? {
+        val userId = supabase.auth.currentUserOrNull()?.id
+            ?: error("Пользователь не авторизован")
+
+        return supabase.from("trips")
+            .select {
+                filter {
+                    eq("id", tripId)
+                    eq("user_id", userId)
+                }
+            }
+            .decodeSingleOrNull()
+    }
+
+    suspend fun deleteTrip(tripId: String) {
+        val userId = supabase.auth.currentUserOrNull()?.id
+            ?: error("Пользователь не авторизован")
+
+        supabase.from("trips")
+            .delete {
+                filter {
+                    eq("id", tripId)
+                    eq("user_id", userId)
+                }
+            }
+    }
 }

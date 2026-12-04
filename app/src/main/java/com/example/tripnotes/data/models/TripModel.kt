@@ -5,22 +5,13 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class CityHint(
-    val city: String? = null,
-    val country: String? = null,
-    val lat: Double? = null,
-    val lng: Double? = null,
-)
-
-@Serializable
-data class Waypoint(
-    val id: String,
+    val city: String,
+    val country: String,
     val lat: Double,
-    val lng: Double,
-    val title: String? = null,
-    val type: String? = null,
-    @SerialName("day_index") val dayIndex: Int,
-    @SerialName("order_in_day") val orderInDay: Int
-)
+    val lng: Double
+) {
+    fun displayName(): String = "$city, $country"
+}
 
 @Serializable
 data class Trip(
@@ -29,8 +20,8 @@ data class Trip(
     val title: String,
     @SerialName("start_date") val startDate: String,
     @SerialName("end_date") val endDate: String,
-    @SerialName("city_hint") val cityHint: CityHint? = null,
-    val waypoints: List<Waypoint> = emptyList(),
+    @SerialName("city_hint") val cityHint: CityHint,
+    @SerialName("route_items") val routeItems: List<RouteItem> = emptyList(),
     @SerialName("created_at") val createdAt: String? = null,
     @SerialName("updated_at") val updatedAt: String? = null
 )

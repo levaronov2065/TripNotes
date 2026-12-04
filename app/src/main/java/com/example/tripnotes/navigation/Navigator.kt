@@ -14,6 +14,10 @@ class Navigator(
         navController.navigate(Routes.AUTH)
     }
 
+    fun goToTripMap(tripId: String) {
+        navController.navigate(Routes.tripMap(tripId))
+    }
+
     fun goToHome() {
         navController.navigate(Routes.HOME)
     }

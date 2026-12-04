@@ -22,19 +22,25 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
-import com.example.tripnotes.data.photonapi.CitySuggestion
-import com.example.tripnotes.data.photonapi.PhotonApi
+import com.example.tripnotes.BuildConfig
+import com.example.tripnotes.api.CitySuggestionPhoton
+import com.example.tripnotes.api.CitySuggestionYandex
+//import com.example.tripnotes.api.photonapi.CitySuggestion
+import com.example.tripnotes.api.photonapi.PhotonApi
+import com.example.tripnotes.api.yandexgeo.YandexGeocoderApi
+import com.example.tripnotes.data.models.CityHint
 import kotlinx.coroutines.delay
 
 @Composable
 fun CityAutocompleteField(
     value: String,
     onValueChange: (String) -> Unit,
-    label: String = "Локация",
-    placeholder: String = "Введите название города",
+    onCitySelected: (CityHint) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var suggestions by remember { mutableStateOf<List<CitySuggestion>>(emptyList()) }
+    val label = "Локация"
+    val placeholder = "Введите название города"
+    var suggestions by remember { mutableStateOf<List<CitySuggestionPhoton>>(emptyList()) }
     var isLoading by remember { mutableStateOf(false) }
     var showDropdown by remember { mutableStateOf(false) }
     // Флаг, чтобы после выбора подсказки не дёргать API повторно
@@ -100,10 +106,17 @@ fun CityAutocompleteField(
                     DropdownMenuItem(
                         text = {
                             Column {
-                                Text(s.city, style = MaterialTheme.typography.bodyLarge)
-                                val subtitle = listOfNotNull(s.state, s.country)
+                                Text(
+                                    s.city,
+                                    style = MaterialTheme.typography.bodyLarge
+                                )
+                                val subtitle = listOfNotNull(
+                                    s.state,
+                                    s.country
+                                )
                                     .filter { it.isNotBlank() }
                                     .joinToString(", ")
+
                                 if (subtitle.isNotBlank()) {
                                     Text(
                                         text = subtitle,
@@ -116,7 +129,17 @@ fun CityAutocompleteField(
                         onClick = {
                             suppressNextFetch = true
                             citySelected = true
-                            onValueChange(s.displayName())
+
+                            val cityHint = CityHint(
+                                city = s.city,
+                                country = s.country,
+                                lat = s.latitude,
+                                lng = s.longitude
+                            )
+
+                            onValueChange(cityHint.displayName())
+                            onCitySelected(cityHint)
+
                             showDropdown = false
                             suggestions = emptyList()
                         }

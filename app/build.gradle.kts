@@ -39,6 +39,18 @@ android {
             "SUPABASE_PUBLISHABLE_KEY",
             "\"${secrets.getProperty("SUPABASE_PUBLISHABLE_KEY", "")}\""
         )
+
+        buildConfigField(
+            "String",
+            "YANDEX_GEOCODER",
+            "\"${secrets.getProperty("YANDEX_GEOCODER", "")}\""
+        )
+
+        buildConfigField(
+            "String",
+            "YANDEX_GEOSUGGEST",
+            "\"${secrets.getProperty("YANDEX_GEOSUGGEST", "")}\""
+        )
     }
 
     buildTypes {

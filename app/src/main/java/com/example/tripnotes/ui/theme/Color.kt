@@ -14,4 +14,4 @@ val Error       = Color(0xFFB3261E)
 
 val VisitAtPlaceColor = Color(0xFFE70F0F)
 val TransportColor = Color(0xFF4CAF50)
-val FromAToBColor = Color(0xFF2196F3)
+val FromTo = Color(0xFF2196F3)

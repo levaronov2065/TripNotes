@@ -1,22 +1,31 @@
 package com.example.tripnotes.data.models
 
-enum class ActivityType {
-    VisitAtPlace, Transport, FromAToB
-}
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
+
+@Serializable
 data class Location (
     val title: String,
-    val address: String,
-    val latitude: Double,
-    val longitude: Double,
+    val lat: Double,
+    val lng: Double,
 )
 
+@Serializable
 data class RouteItem(
-    val startTime: String,
-    val endTime: String? = null,
-    val type: ActivityType,
-    val startLocation: Location,
-    val endLocation: Location? = null,
-    val price: String? = null,
-    val customName: String? = null
+    val id: String,
+    val title: String? = null,
+    val type: RouteItemType,
+    val locations: List<Location>,
+    @SerialName("day_index") val dayIndex: Int,
+    @SerialName("order_in_day") val orderInDay: Int,
+    @SerialName("start_time") val startTime: String,
+    @SerialName("end_time") val endTime: String
 )
+
+@Serializable
+enum class RouteItemType {
+    @SerialName("visit_at_place") VisitAtPlace,
+    @SerialName("transport") Transport,
+    @SerialName("from_to") FromTo
+}

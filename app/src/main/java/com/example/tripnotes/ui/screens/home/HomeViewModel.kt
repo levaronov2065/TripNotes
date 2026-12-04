@@ -38,4 +38,15 @@ class HomeViewModel(
             }
         }
     }
+
+    fun deleteTrip(tripId: String) {
+        viewModelScope.launch {
+            try {
+                repository.deleteTrip(tripId)
+                loadTrips()
+            } catch (e: Exception) {
+                // пока можно ничего не делать или показать ошибку
+            }
+        }
+    }
 }

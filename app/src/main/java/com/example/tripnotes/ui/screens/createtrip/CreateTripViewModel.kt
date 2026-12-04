@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.tripnotes.data.models.CityHint
 import com.example.tripnotes.data.reps.TripsRepository
 import com.example.tripnotes.util.utcMillisToIsoDate
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,7 +32,12 @@ class CreateTripViewModel(
     private val _state = MutableStateFlow(CreateTripUiState())
     val state: StateFlow<CreateTripUiState> = _state.asStateFlow()
 
-    fun createTrip(city: String, startMillis: Long, endMillis: Long, onSuccess: () -> Unit) {
+    fun createTrip(
+        city: CityHint,
+        startMillis: Long,
+        endMillis: Long,
+        onSuccess: () -> Unit
+    ) {
         if (_state.value.isSaving) return
         viewModelScope.launch {
             _state.value = CreateTripUiState(isSaving = true)

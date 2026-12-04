@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.example.tripnotes.data.models.CityHint
 import com.example.tripnotes.ui.theme.TripNotesTheme
 import com.example.tripnotes.ui.widgets.CityAutocompleteField
 import com.example.tripnotes.ui.widgets.CreateTripFooter
@@ -40,9 +41,11 @@ fun CreateTripScreen(
     onBackClick: () -> Unit = {},
     isSaving: Boolean = false,
     error: String? = null,
-    onTripCreated: (city: String, startDate: Long, endDate: Long) -> Unit = { _, _, _ -> }
+    onTripCreated: (city: CityHint, startDate: Long, endDate: Long) -> Unit
 ) {
-    var city by remember { mutableStateOf("") }
+    var cityText by remember { mutableStateOf("") }
+    var selectedCity by remember { mutableStateOf<CityHint?>(null) }
+
     var startDate by remember { mutableStateOf<Long?>(null) }
     var endDate by remember { mutableStateOf<Long?>(null) }
 
@@ -65,8 +68,12 @@ fun CreateTripScreen(
         ) {
 
             CityAutocompleteField(
-                value = city,
-                onValueChange = { city = it },
+                value = cityText,
+                onValueChange = { cityText = it },
+                onCitySelected = { city ->
+                    cityText = city.displayName()
+                    selectedCity = city
+                },
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -92,8 +99,14 @@ fun CreateTripScreen(
         CreateTripFooter(
             onBackClick = onBackClick,
             onConfirmClick = {
-                if (!isSaving && city.isNotBlank() && startDate != null && endDate != null) {
-                    onTripCreated(city.trim(), startDate!!, endDate!!)
+                val city = selectedCity
+
+                if (!isSaving && city != null && startDate != null && endDate != null) {
+                    onTripCreated(
+                        city,
+                        startDate!!,
+                        endDate!!
+                    )
                 }
             }
         )
@@ -133,11 +146,11 @@ fun CreateTripScreen(
         }
     }
 }
-
-@Preview(showBackground = true, showSystemUi = true)
-@Composable
-fun CreateTripScreenPreview() {
-    TripNotesTheme {
-        CreateTripScreen()
-    }
-}
+//
+//@Preview(showBackground = true, showSystemUi = true)
+//@Composable
+//fun CreateTripScreenPreview() {
+//    TripNotesTheme {
+//        CreateTripScreen()
+//    }
+//}

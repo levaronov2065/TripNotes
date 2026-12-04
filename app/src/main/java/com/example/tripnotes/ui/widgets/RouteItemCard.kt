@@ -13,16 +13,16 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.example.tripnotes.data.models.ActivityType
+import com.example.tripnotes.api.PlaceResult
+import com.example.tripnotes.data.models.RouteItemType
 import com.example.tripnotes.data.models.Location
 import com.example.tripnotes.data.models.RouteItem
 import com.example.tripnotes.ui.theme.Background
-import com.example.tripnotes.ui.theme.FromAToBColor
+import com.example.tripnotes.ui.theme.FromTo
 import com.example.tripnotes.ui.theme.OnBackground
 import com.example.tripnotes.ui.theme.Primary
 import com.example.tripnotes.ui.theme.TransportColor
@@ -31,13 +31,22 @@ import com.example.tripnotes.ui.theme.VisitAtPlaceColor
 @Composable
 fun RouteItemCard(
     item: RouteItem,
+    startLoc: PlaceResult,
+    endLoc: PlaceResult? = null,
     modifier: Modifier = Modifier
 ) {
-    val (icon, iconColor) = when (item.type) {
-        ActivityType.VisitAtPlace -> Pair(Icons.Default.Place, VisitAtPlaceColor)
-        ActivityType.Transport -> Pair(Icons.Default.DirectionsBus, TransportColor)
-        ActivityType.FromAToB -> Pair(Icons.Default.DirectionsWalk, FromAToBColor)
+    var (icon, iconColor) = when (item.type) {
+        RouteItemType.VisitAtPlace -> Pair(Icons.Default.Place, VisitAtPlaceColor)
+        RouteItemType.Transport -> Pair(Icons.Default.DirectionsBus, TransportColor)
+        RouteItemType.FromTo -> Pair(Icons.Default.DirectionsWalk, FromTo)
     }
+
+    if (endLoc == null) {
+        icon = Icons.Default.Place
+        iconColor = VisitAtPlaceColor
+    }
+
+    val timeText = "${item.startTime} – ${item.endTime}"
 
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -68,18 +77,15 @@ fun RouteItemCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    val timeText = if (item.endTime != null) {
-                        "${item.startTime} – ${item.endTime}"
-                    } else {
-                        item.startTime
-                    }
 
-                    Text(
-                        text = timeText,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = OnBackground
-                    )
+                    if (timeText.isNotBlank()) {
+                        Text(
+                            text = timeText,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = OnBackground
+                        )
+                    }
                     Icon(
                         imageVector = icon,
                         contentDescription = null,
@@ -92,7 +98,7 @@ fun RouteItemCard(
 
                 // Название стартовой локации
                 Text(
-                    text = item.customName ?: item.startLocation.title,
+                    text = startLoc.name,
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.SemiBold,
                     color = OnBackground,
@@ -102,7 +108,7 @@ fun RouteItemCard(
 
                 // Адрес стартовой локации
                 Text(
-                    text = item.startLocation.address,
+                    text = startLoc.address,
                     style = MaterialTheme.typography.bodyMedium,
                     color = OnBackground.copy(alpha = 0.7f),
                     maxLines = 1,
@@ -110,7 +116,7 @@ fun RouteItemCard(
                 )
 
                 // Конечная локация (для транспорта и пеших прогулок)
-                if (item.type != ActivityType.VisitAtPlace && item.endLocation != null) {
+                endLoc?.let { end ->
                     Spacer(modifier = Modifier.height(12.dp))
 
                     Icon(
@@ -125,7 +131,7 @@ fun RouteItemCard(
                     Spacer(modifier = Modifier.height(8.dp))
 
                     Text(
-                        text = item.endLocation.title,
+                        text = endLoc.name,
                         style = MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.SemiBold,
                         color = OnBackground,
@@ -133,105 +139,83 @@ fun RouteItemCard(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = item.endLocation.address,
+                        text = endLoc.address,
                         style = MaterialTheme.typography.bodyMedium,
                         color = OnBackground.copy(alpha = 0.7f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-
-                // Цена
-                if (item.price != null) {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Payments,
-                            contentDescription = "Стоимость",
-                            tint = Primary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            text = item.price,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium,
-                            color = Primary
-                        )
-                    }
-                }
             }
         }
     }
 }
 
-@Preview(showBackground = true, backgroundColor = 0xFFFFFBFE)
-@Composable
-fun RouteItemCardPreview() {
-    MaterialTheme {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            // 1. Посещение места
-            RouteItemCard(
-                item = RouteItem(
-                    startTime = "10:00",
-                    endTime = "11:30",
-                    type = ActivityType.VisitAtPlace,
-                    startLocation = Location(
-                        title = "Красная площадь",
-                        address = "Москва, Красная площадь",
-                        latitude = 55.7539,
-                        longitude = 37.6208
-                    ),
-                    customName = "Прогулка по площади"
-                )
-            )
-
-            // 2. Транспорт (такси)
-            RouteItemCard(
-                item = RouteItem(
-                    startTime = "12:30",
-                    endTime = "13:15",
-                    type = ActivityType.Transport,
-                    startLocation = Location(
-                        title = "Автовокзал",
-                        address = "Москва, Щёлковский автовокзал",
-                        latitude = 55.8099,
-                        longitude = 37.7754
-                    ),
-                    endLocation = Location(
-                        title = "Музей космонавтики",
-                        address = "Москва, проспект Мира, 111",
-                        latitude = 55.8227,
-                        longitude = 37.6396
-                    ),
-                    price = "150 ₽"
-                )
-            )
-
-            // 3. Пешком (FromAToB)
-            RouteItemCard(
-                item = RouteItem(
-                    startTime = "14:00",
-                    type = ActivityType.FromAToB,
-                    startLocation = Location(
-                        title = "ВДНХ",
-                        address = "Москва, проспект Мира, 119",
-                        latitude = 55.8263,
-                        longitude = 37.6377
-                    ),
-                    endLocation = Location(
-                        title = "Останкинская башня",
-                        address = "Москва, ул. Академика Королева, 15",
-                        latitude = 55.8197,
-                        longitude = 37.6118
-                    )
-                )
-            )
-        }
-    }
-}
+//@Preview(showBackground = true, backgroundColor = 0xFFFFFBFE)
+//@Composable
+//fun RouteItemCardPreview() {
+//    MaterialTheme {
+//        Column(
+//            modifier = Modifier.padding(16.dp),
+//            verticalArrangement = Arrangement.spacedBy(16.dp)
+//        ) {
+//            // 1. Посещение места
+//            RouteItemCard(
+//                item = RouteItem(
+//                    startTime = "10:00",
+//                    endTime = "11:30",
+//                    type = RouteItemType.VisitAtPlace,
+//                    startLocation = Location(
+//                        title = "Красная площадь",
+//                        address = "Москва, Красная площадь",
+//                        latitude = 55.7539,
+//                        longitude = 37.6208
+//                    ),
+//                    customName = "Прогулка по площади"
+//                )
+//            )
+//
+//            // 2. Транспорт (такси)
+//            RouteItemCard(
+//                item = RouteItem(
+//                    startTime = "12:30",
+//                    endTime = "13:15",
+//                    type = RouteItemType.Transport,
+//                    startLocation = Location(
+//                        title = "Автовокзал",
+//                        address = "Москва, Щёлковский автовокзал",
+//                        latitude = 55.8099,
+//                        longitude = 37.7754
+//                    ),
+//                    endLocation = Location(
+//                        title = "Музей космонавтики",
+//                        address = "Москва, проспект Мира, 111",
+//                        latitude = 55.8227,
+//                        longitude = 37.6396
+//                    ),
+//                    price = "150 ₽"
+//                )
+//            )
+//
+//            // 3. Пешком (FromAToB)
+//            RouteItemCard(
+//                item = RouteItem(
+//                    startTime = "14:00",
+//                    type = RouteItemType.FromAToB,
+//                    startLocation = Location(
+//                        title = "ВДНХ",
+//                        address = "Москва, проспект Мира, 119",
+//                        latitude = 55.8263,
+//                        longitude = 37.6377
+//                    ),
+//                    endLocation = Location(
+//                        title = "Останкинская башня",
+//                        address = "Москва, ул. Академика Королева, 15",
+//                        latitude = 55.8197,
+//                        longitude = 37.6118
+//                    )
+//                )
+//            )
+//        }
+//    }
+//}

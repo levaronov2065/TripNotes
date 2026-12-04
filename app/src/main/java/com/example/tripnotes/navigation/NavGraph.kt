@@ -11,9 +11,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.example.tripnotes.ui.screens.createtrip.CreateTripScreen
 import com.example.tripnotes.ui.screens.home.HomeScreen
 import com.example.tripnotes.ui.screens.home.HomeViewModel
@@ -21,6 +23,9 @@ import com.example.tripnotes.ui.screens.home.HomeViewModelFactory
 import com.example.tripnotes.ui.screens.AuthScreen
 import com.example.tripnotes.ui.screens.createtrip.CreateTripViewModel
 import com.example.tripnotes.ui.screens.createtrip.CreateTripViewModelFactory
+import com.example.tripnotes.ui.screens.tripmap.TripMapScreen
+import com.example.tripnotes.ui.screens.tripmap.TripMapViewModel
+import com.example.tripnotes.ui.screens.tripmap.TripMapViewModelFactory
 
 @Composable
 fun TripNotesNavGraph() {
@@ -57,6 +62,14 @@ fun TripNotesNavGraph() {
             ) + fadeOut(animationSpec = tween(animationSpeed))
         }
     ) {
+        composable(Routes.AUTH) {
+            AuthScreen(
+                onAuthSuccess = {
+                    navigator.goToHome()
+                }
+            )
+        }
+
         composable(Routes.HOME) {
             val context = LocalContext.current
             val viewModel: HomeViewModel = viewModel(
@@ -77,11 +90,14 @@ fun TripNotesNavGraph() {
                 onCreateTripClick = {
                     navigator.goToCreateTrip()
                 },
-                onTripClick = {
-//                    navigator.goToTrip(tripId)
+                onTripClick = { tripId ->
+                    navigator.goToTripMap(tripId)
                 },
                 onRetryClick = {
                     viewModel.loadTrips()
+                },
+                onDeleteTrip = { tripId ->
+                    viewModel.deleteTrip(tripId)
                 }
             )
         }
@@ -98,17 +114,33 @@ fun TripNotesNavGraph() {
                 isSaving = state.isSaving,
                 error = state.error,
                 onTripCreated = { city, startDate, endDate ->
-                    viewModel.createTrip(city, startDate, endDate) {navigator.goBack()}
+                    viewModel.createTrip(
+                        city,
+                        startDate,
+                        endDate
+                    ) {
+                        navigator.goBack()
+                    }
                 }
             )
         }
 
-        composable(Routes.AUTH) {
-            AuthScreen(
-                onAuthSuccess = {
-                    navigator.goToHome()
-                }
+        composable(
+            Routes.TRIP_MAP,
+            arguments = listOf(navArgument("tripId") {type = NavType.StringType})
+        ) { backStackEntry ->
+            val tripId = backStackEntry.arguments?.getString("tripId") ?: return@composable
+            val context = LocalContext.current
+            val viewModel: TripMapViewModel = viewModel(
+                factory = TripMapViewModelFactory(context)
+            )
+
+            TripMapScreen(
+                tripId = tripId,
+                onBackClick = {navigator.goBack()},
+                viewModel = viewModel
             )
         }
+
     }
 }
