@@ -2,6 +2,7 @@ package com.example.tripnotes.api.yandexgeo
 
 import com.example.tripnotes.api.CitySuggestionYandex
 import com.example.tripnotes.api.PlaceResult
+import com.example.tripnotes.api.PlaceSuggestionYandex
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -10,48 +11,7 @@ import java.net.URL
 import java.net.URLEncoder
 
 object YandexGeocoderApi {
-    suspend fun reverseGeocode(
-        latitude: Double,
-        longitude: Double,
-        apiKey: String
-    ): PlaceResult? = withContext(Dispatchers.IO) {
-        var connection: HttpURLConnection? = null
-
-        try {
-            val encodedCoordinates = URLEncoder.encode(
-                "$longitude,$latitude",
-                "UTF-8"
-            )
-
-            val url = URL(
-                "https://geocode-maps.yandex.ru/1.x/" +
-                        "?apikey=${URLEncoder.encode(apiKey, "UTF-8")}" +
-                        "&geocode=$encodedCoordinates" +
-                        "&lang=ru_RU" +
-                        "&format=json" +
-                        "&results=1"
-            )
-
-            connection = url.openConnection() as HttpURLConnection
-            connection.requestMethod = "GET"
-            connection.connectTimeout = 5000
-            connection.readTimeout = 5000
-
-            if (connection.responseCode != HttpURLConnection.HTTP_OK) {
-                return@withContext null
-            }
-
-            val body = connection.inputStream
-                .bufferedReader()
-                .use { it.readText() }
-
-            parseYandexResponse(body)
-        } catch (_: Exception) {
-            null
-        } finally {
-            connection?.disconnect()
-        }
-    }
+    val parser = YandexParser
 
     suspend fun suggestCities(
         query: String,
@@ -89,7 +49,7 @@ object YandexGeocoderApi {
                 .bufferedReader()
                 .use { it.readText() }
 
-            parseSuggestions(body)
+            parser.parseSuggestions(body)
         } catch (_: Exception) {
             emptyList()
         } finally {
@@ -97,7 +57,161 @@ object YandexGeocoderApi {
         }
     }
 
-    fun parseYandexResponse(json: String): PlaceResult? {
+    suspend fun suggestPlaces(
+        query: String,
+        latitude: Double,
+        longitude: Double,
+        apiKey: String,
+        limit: Int = 7
+    ): List<PlaceSuggestionYandex> = withContext(Dispatchers.IO) {
+        if (query.length < 2) return@withContext emptyList()
+
+        var connection: HttpURLConnection? = null
+
+        try {
+            val encodedQuery = URLEncoder.encode(query, "UTF-8")
+            val encodedKey = URLEncoder.encode(apiKey, "UTF-8")
+
+            val url = URL(
+                "https://suggest-maps.yandex.ru/v1/suggest" +
+                        "?apikey=$encodedKey" +
+                        "&text=$encodedQuery" +
+                        "&lang=ru_RU" +
+                        "&results=$limit" +
+                        "&types=geo,biz" +
+                        "&print_address=1" +
+                        "&ll=$longitude,$latitude" +
+                        "&spn=1.0,1.0"
+            )
+            android.util.Log.d(
+                "YandexSuggest",
+                url.toString()
+            )
+
+            connection = url.openConnection() as HttpURLConnection
+            connection.requestMethod = "GET"
+            connection.connectTimeout = 5000
+            connection.readTimeout = 5000
+
+            if (connection.responseCode != HttpURLConnection.HTTP_OK) {
+                android.util.Log.d(
+                    "YandexSuggest",
+                    "yandex response code: ${connection.responseCode}"
+                )
+                return@withContext emptyList()
+            }
+
+            val body = connection.inputStream
+                .bufferedReader()
+                .use { it.readText() }
+
+            android.util.Log.d(
+                "YandexSuggest",
+                "raw response: $body"
+            )
+
+            parser.parsePlaceSuggestions(body)
+        } catch (_: Exception) {
+            emptyList()
+        } finally {
+            connection?.disconnect()
+        }
+    }
+
+    suspend fun geocodeByAddress(
+        query: String,
+        apiKey: String
+    ): PlaceResult? = withContext(Dispatchers.IO) {
+        var connection: HttpURLConnection? = null
+
+        try {
+            val encodedQuery = URLEncoder.encode(query, "UTF-8")
+            val encodedKey = URLEncoder.encode(apiKey, "UTF-8")
+
+            val url = URL(
+                "https://geocode-maps.yandex.ru/1.x/" +
+                        "?apikey=$encodedKey" +
+                        "&geocode=$encodedQuery" +
+                        "&lang=ru_RU" +
+                        "&format=json" +
+                        "&results=1"
+            )
+            android.util.Log.d(
+                "YandexSuggest",
+                url.toString()
+            )
+
+            connection = url.openConnection() as HttpURLConnection
+            connection.requestMethod = "GET"
+            connection.connectTimeout = 5000
+            connection.readTimeout = 5000
+
+            if (connection.responseCode != HttpURLConnection.HTTP_OK) {
+                return@withContext null
+            }
+
+            val body = connection.inputStream
+                .bufferedReader()
+                .use { it.readText() }
+            android.util.Log.d(
+                "YandexSuggest",
+                body
+            )
+
+            parser.parseYandexGeocodeResponse(body)
+        } catch (_: Exception) {
+            null
+        } finally {
+            connection?.disconnect()
+        }
+    }
+
+    suspend fun geocodeByCoordinates(
+        latitude: Double,
+        longitude: Double,
+        apiKey: String
+    ): PlaceResult? = withContext(Dispatchers.IO) {
+        var connection: HttpURLConnection? = null
+
+        try {
+            val encodedCoordinates = URLEncoder.encode(
+                "$longitude,$latitude",
+                "UTF-8"
+            )
+
+            val url = URL(
+                "https://geocode-maps.yandex.ru/1.x/" +
+                        "?apikey=${URLEncoder.encode(apiKey, "UTF-8")}" +
+                        "&geocode=$encodedCoordinates" +
+                        "&lang=ru_RU" +
+                        "&format=json" +
+                        "&results=1"
+            )
+
+            connection = url.openConnection() as HttpURLConnection
+            connection.requestMethod = "GET"
+            connection.connectTimeout = 5000
+            connection.readTimeout = 5000
+
+            if (connection.responseCode != HttpURLConnection.HTTP_OK) {
+                return@withContext null
+            }
+
+            val body = connection.inputStream
+                .bufferedReader()
+                .use { it.readText() }
+
+            parser.parseYandexGeocodeResponse(body)
+        } catch (_: Exception) {
+            null
+        } finally {
+            connection?.disconnect()
+        }
+    }
+}
+
+object YandexParser {
+    fun parseYandexGeocodeResponse(json: String): PlaceResult? {
         val root = JSONObject(json)
         val response = root.optJSONObject("response") ?: return null
         val collection = response.optJSONObject("GeoObjectCollection") ?: return null
@@ -111,9 +225,10 @@ object YandexGeocoderApi {
         val address = geocoderMetaData.optJSONObject("Address") ?: return null
 
         val formattedAddress = address.optString("formatted", "")
-        val title = address.optString("title", "")
+        val title = geoObject.optString("name", "")
 
-        val pos = geoObject.optString("pos", "")
+        val point = geoObject.optJSONObject("Point") ?: return null
+        val pos = point.optString("pos", "")
         val parts = pos.split(" ")
         if (parts.size < 2) return null
 
@@ -128,7 +243,7 @@ object YandexGeocoderApi {
         )
     }
 
-    private fun parseSuggestions(json: String): List<CitySuggestionYandex> {
+    fun parseSuggestions(json: String): List<CitySuggestionYandex> {
         val root = JSONObject(json)
         val results = root.optJSONArray("results") ?: return emptyList()
 
@@ -177,6 +292,70 @@ object YandexGeocoderApi {
                     country = country,
                     latitude = latitude,
                     longitude = longitude
+                )
+            )
+        }
+
+        return suggestions
+    }
+
+    fun parsePlaceSuggestions(
+        json: String
+    ): List<PlaceSuggestionYandex> {
+        val root = JSONObject(json)
+        val results = root.optJSONArray("results") ?: return emptyList()
+
+        val suggestions = mutableListOf<PlaceSuggestionYandex>()
+
+        for (i in 0 until results.length()) {
+            val item = results.optJSONObject(i) ?: continue
+
+            val title = item.optJSONObject("title")
+                ?.optString("text", "")
+                .orEmpty()
+
+            val subtitle = item.optJSONObject("subtitle")
+                ?.optString("text", "")
+                .orEmpty()
+
+            val addressObject = item.optJSONObject("address")
+
+            val fullAddress = addressObject
+                ?.optString("formatted_address", "")
+                .orEmpty()
+
+            val components = addressObject
+                ?.optJSONArray("component")
+
+            var country = ""
+            var province = ""
+            var city = ""
+
+            if (components != null) {
+                for (j in 0 until components.length()) {
+                    val component = components.optJSONObject(j) ?: continue
+
+                    val name = component.optString("name", "")
+                    val kinds = component.optJSONArray("kind") ?: continue
+
+                    for (k in 0 until kinds.length()) {
+                        when (kinds.optString(k, "")) {
+                            "COUNTRY" -> if (country.isBlank()) country = name
+                            "PROVINCE" -> if (province.isBlank()) province = name
+                            "LOCALITY" -> if (city.isBlank()) city = name
+                        }
+                    }
+                }
+            }
+
+            suggestions.add(
+                PlaceSuggestionYandex(
+                    title = title,
+                    subtitle = subtitle,
+                    fullAddress = fullAddress,
+                    country = country,
+                    province = province,
+                    city = city
                 )
             )
         }

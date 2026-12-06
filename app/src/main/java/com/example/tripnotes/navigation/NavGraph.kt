@@ -21,6 +21,9 @@ import com.example.tripnotes.ui.screens.home.HomeScreen
 import com.example.tripnotes.ui.screens.home.HomeViewModel
 import com.example.tripnotes.ui.screens.home.HomeViewModelFactory
 import com.example.tripnotes.ui.screens.AuthScreen
+import com.example.tripnotes.ui.screens.addplace.AddPlaceScreen
+import com.example.tripnotes.ui.screens.addplace.AddPlaceViewModel
+import com.example.tripnotes.ui.screens.addplace.AddPlaceViewModelFactory
 import com.example.tripnotes.ui.screens.createtrip.CreateTripViewModel
 import com.example.tripnotes.ui.screens.createtrip.CreateTripViewModelFactory
 import com.example.tripnotes.ui.screens.tripmap.TripMapScreen
@@ -127,20 +130,75 @@ fun TripNotesNavGraph() {
 
         composable(
             Routes.TRIP_MAP,
-            arguments = listOf(navArgument("tripId") {type = NavType.StringType})
-        ) { backStackEntry ->
+            arguments = listOf(
+                navArgument("tripId") { type = NavType.StringType },
+                navArgument("dayIndex") { type = NavType.IntType }
+            )
+        )
+        { backStackEntry ->
             val tripId = backStackEntry.arguments?.getString("tripId") ?: return@composable
+            val dayIndex = backStackEntry.arguments?.getInt("dayIndex") ?: 0
             val context = LocalContext.current
             val viewModel: TripMapViewModel = viewModel(
                 factory = TripMapViewModelFactory(context)
             )
 
+            android.util.Log.d(
+                "Navvv",
+                "dayindex = $dayIndex"
+            )
             TripMapScreen(
                 tripId = tripId,
-                onBackClick = {navigator.goBack()},
+                dayIndex = dayIndex,
+                onBackClick = { navigator.goToHome() },
+                onAddPlaceClick = { dayIndex ->
+                    navigator.goToAddPlace(tripId, dayIndex)
+                },
                 viewModel = viewModel
             )
         }
 
+        composable(
+            Routes.ADD_PLACE,
+            arguments = listOf(
+                navArgument("tripId") {
+                    type = NavType.StringType
+                },
+                navArgument("dayIndex") {
+                    type = NavType.IntType
+                }
+            )
+        ) { backStackEntry ->
+            val tripId = backStackEntry.arguments
+                ?.getString("tripId")
+                ?: return@composable
+
+            val dayIndex = backStackEntry.arguments
+                ?.getInt("dayIndex")
+                ?: return@composable
+
+            val context = LocalContext.current
+
+            val viewModel: AddPlaceViewModel = viewModel(
+                factory = AddPlaceViewModelFactory(
+                    context = context,
+                    tripId = tripId,
+                    dayIndex = dayIndex
+                )
+            )
+
+            AddPlaceScreen(
+                tripId = tripId,
+                dayIndex = dayIndex,
+                onBackClick = {
+                    navigator.goToTripMap(tripId, dayIndex = dayIndex)
+                    android.util.Log.d(
+                        "Navvv",
+                        "dayindex = $dayIndex"
+                    )
+                },
+                viewModel = viewModel
+            )
+        }
     }
 }

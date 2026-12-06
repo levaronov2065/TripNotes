@@ -44,7 +44,7 @@ class TripMapViewModel(
 
                 if (placeCache.containsKey(key)) return@forEachIndexed
 
-                val place = YandexGeocoderApi.reverseGeocode(
+                val place = YandexGeocoderApi.geocodeByCoordinates(
                     latitude = location.lat,
                     longitude = location.lng,
                     apiKey = BuildConfig.YANDEX_GEOCODER

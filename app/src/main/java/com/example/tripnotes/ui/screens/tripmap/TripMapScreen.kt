@@ -1,10 +1,9 @@
-@file:JvmName("TripMapViewModelKt")
-
 package com.example.tripnotes.ui.screens.tripmap
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -28,30 +27,33 @@ import kotlinx.datetime.daysUntil
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.maplibre.compose.camera.CameraPosition
+import org.maplibre.compose.camera.CameraFit
+import org.maplibre.compose.camera.CameraUpdate
+import org.maplibre.compose.expressions.dsl.asString
+import org.maplibre.compose.expressions.dsl.case
 import org.maplibre.compose.expressions.dsl.const
+import org.maplibre.compose.expressions.dsl.feature
+import org.maplibre.compose.expressions.dsl.switch
+import org.maplibre.compose.expressions.dsl.zoom
 import org.maplibre.compose.layers.CircleLayer
 import org.maplibre.compose.map.MaplibreMap
 import org.maplibre.compose.map.rememberMapState
 import org.maplibre.compose.sources.GeoJsonData
 import org.maplibre.compose.sources.rememberGeoJsonSource
 import org.maplibre.compose.style.BaseStyle
+import org.maplibre.compose.util.DpPadding
+import org.maplibre.spatialk.geojson.BoundingBox
 import org.maplibre.spatialk.geojson.Feature
 import org.maplibre.spatialk.geojson.FeatureCollection
 import org.maplibre.spatialk.geojson.Point
 import org.maplibre.spatialk.geojson.Position
-import org.maplibre.compose.camera.CameraFit
-import org.maplibre.compose.camera.CameraUpdate
-import org.maplibre.compose.expressions.dsl.asString
-import org.maplibre.compose.expressions.dsl.case
-import org.maplibre.compose.expressions.dsl.feature
-import org.maplibre.compose.expressions.dsl.switch
-import org.maplibre.compose.util.DpPadding
-import org.maplibre.spatialk.geojson.BoundingBox
 
 @Composable
 fun TripMapScreen(
     tripId: String,
+    dayIndex: Int = 0,
     onBackClick: () -> Unit = {},
+    onAddPlaceClick: (Int) -> Unit = {},
     viewModel: TripMapViewModel
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -95,7 +97,6 @@ fun TripMapScreen(
         return
     }
 
-
     val tripTitle = trip.title
     val startDate = LocalDate.parse(trip.startDate)
     val endDate = LocalDate.parse(trip.endDate)
@@ -110,7 +111,9 @@ fun TripMapScreen(
         }
     }
 
-    var selectedDayIndex by remember { mutableIntStateOf(0) }
+    var selectedDayIndex by remember { mutableIntStateOf(dayIndex) }
+    if (dayIndex < 0 || dayIndex >= days.size)
+        selectedDayIndex = 0
 
     val tripPlan = remember(trip) {
         trip.routeItems
@@ -126,6 +129,7 @@ fun TripMapScreen(
         currentDayItems
             .mapNotNull { item ->
                 val location = item.locations.firstOrNull()
+
                 if (location == null || location.lat == 0.0 || location.lng == 0.0) {
                     null
                 } else {
@@ -138,7 +142,8 @@ fun TripMapScreen(
                         ),
                         properties = buildJsonObject {
                             put(
-                                "type", when (item.type) {
+                                "type",
+                                when (item.type) {
                                     RouteItemType.VisitAtPlace -> "visit_at_place"
                                     RouteItemType.Transport -> "transport"
                                     RouteItemType.FromTo -> "from_to"
@@ -151,11 +156,7 @@ fun TripMapScreen(
     }
 
     val mapState = rememberMapState(
-        baseStyle = BaseStyle.Uri("https://tiles.openfreemap.org/styles/liberty"),
-        initialCameraPosition = CameraPosition(
-            center = Position(latitude = 59.9343, longitude = 30.3351),
-            zoom = 10.0
-        )
+        baseStyle = BaseStyle.Uri("https://tiles.openfreemap.org/styles/liberty")
     ) {
         if (dayFeatures.isNotEmpty()) {
             val source = rememberGeoJsonSource(
@@ -179,64 +180,75 @@ fun TripMapScreen(
         }
     }
 
-    // Логика обновления камеры и слоев при смене дня
     LaunchedEffect(selectedDayIndex, currentDayItems) {
-        if (currentDayItems.isNotEmpty()) {
-            val allLats = mutableListOf<Double>()
-            val allLons = mutableListOf<Double>()
-
-            currentDayItems.forEach { item ->
-                item.locations.firstOrNull()?.let { start ->
-                    allLats.add(start.lat)
-                    allLons.add(start.lng)
-                }
-                item.locations.getOrNull(1)?.let { end ->
-                    allLats.add(end.lat)
-                    allLons.add(end.lng)
-                }
+        val points = currentDayItems
+            .flatMap { item ->
+                item.locations
+            }
+            .filter { location ->
+                location.lat != 0.0 && location.lng != 0.0
+            }
+            .map { location ->
+                Position(
+                    location.lng,
+                    location.lat
+                )
             }
 
-            if (allLats.isNotEmpty()) {
-                val minLat = allLats.minOrNull() ?: 0.0
-                val maxLat = allLats.maxOrNull() ?: 0.0
-                val minLon = allLons.minOrNull() ?: 0.0
-                val maxLon = allLons.maxOrNull() ?: 0.0
-
-                // Создаем BoundingBox из spatial-k
-                val boundingBox = BoundingBox(
-                    southwest = Position(minLon, minLat),
-                    northeast = Position(maxLon, maxLat)
-                )
-
-                val padding = DpPadding(
-                    left = 50.dp,
-                    top = 100.dp,
-                    right = 50.dp,
-                    bottom = 300.dp
-                )
-
-                // Анимируем камеру
-                mapState.animateCameraToBounds(
-                    boundingBox = boundingBox,
-                    fit = CameraFit(fitPadding = padding)
-                )
-            }
-        }
-        else {
+        if (points.isEmpty()) {
             val city = trip.cityHint
 
-            if (city.lat != null && city.lng != null) {
-                mapState.animateCamera(
-                    update = CameraUpdate(
-                        center = Position(
-                            latitude = city.lat,
-                            longitude = city.lng
-                        ),
-                        zoom = 12.0
-                    )
+            mapState.animateCamera(
+                update = CameraUpdate(
+                    center = Position(
+                        latitude = city.lat,
+                        longitude = city.lng
+                    ),
+                    zoom = 12.0
                 )
-            }
+            )
+
+            return@LaunchedEffect
         }
+
+        if (points.size == 1) {
+            mapState.animateCamera(
+                update = CameraUpdate(
+                    center = points.first(),
+                    zoom = 14.0
+                )
+            )
+
+            return@LaunchedEffect
+        }
+
+        val minLat = points.minOf { it.latitude }
+        val maxLat = points.maxOf { it.latitude }
+        val minLng = points.minOf { it.longitude }
+        val maxLng = points.maxOf { it.longitude }
+
+        val boundingBox = BoundingBox(
+            southwest = Position(
+                minLng,
+                minLat
+            ),
+            northeast = Position(
+                maxLng,
+                maxLat
+            )
+        )
+
+        val padding = DpPadding(
+            left = 50.dp,
+            top = 300.dp,
+            right = 50.dp,
+            bottom = 300.dp
+        )
+
+        mapState.animateCameraToBounds(
+            boundingBox = boundingBox,
+            fit = CameraFit(fitPadding = padding)
+        )
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -249,6 +261,7 @@ fun TripMapScreen(
                         title = tripTitle,
                         onSettingsClick = {}
                     )
+
                     DayTabs(
                         days = days,
                         selectedDayIndex = selectedDayIndex,
@@ -258,7 +271,6 @@ fun TripMapScreen(
             }
         )
 
-        // Нижняя панель
         TripBottomPanel(topContentHeight = 80.dp + 48.dp) {
             Column(modifier = Modifier.fillMaxSize()) {
                 Text(
@@ -270,7 +282,7 @@ fun TripMapScreen(
                 )
 
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.weight(1f),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
@@ -291,6 +303,17 @@ fun TripMapScreen(
                             endLoc = endPlace
                         )
                     }
+                }
+
+                Button(
+                    onClick = {
+                        onAddPlaceClick(selectedDayIndex)
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp)
+                ) {
+                    Text(text = "Добавить локацию")
                 }
             }
         }

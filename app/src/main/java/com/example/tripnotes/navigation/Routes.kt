@@ -6,7 +6,11 @@ object Routes {
 
     const val AUTH = "auth"
 
-    const val TRIP_MAP = "tripmap/{tripId}"
+    const val TRIP_MAP = "tripmap/{tripId}/{dayIndex}"
 
-    fun tripMap(tripId: String) = "tripmap/$tripId"
+    fun tripMap(tripId: String, dayIndex: Int = 0) = "tripmap/$tripId/$dayIndex"
+
+    const val ADD_PLACE = "add_place/{tripId}/{dayIndex}"
+
+    fun addPlace(tripId: String, dayIndex: Int) = "add_place/$tripId/$dayIndex"
 }

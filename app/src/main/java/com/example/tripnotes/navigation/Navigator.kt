@@ -14,8 +14,12 @@ class Navigator(
         navController.navigate(Routes.AUTH)
     }
 
-    fun goToTripMap(tripId: String) {
-        navController.navigate(Routes.tripMap(tripId))
+    fun goToTripMap(tripId: String, dayIndex: Int = 0) {
+        android.util.Log.d(
+            "Navvv",
+            "dayindex = $dayIndex"
+        )
+        navController.navigate(Routes.tripMap(tripId, dayIndex))
     }
 
     fun goToHome() {
@@ -24,5 +28,17 @@ class Navigator(
 
     fun goBack() {
         navController.popBackStack()
+    }
+
+    fun goToAddPlace(
+        tripId: String,
+        dayIndex: Int
+    ) {
+        navController.navigate(
+            Routes.addPlace(
+                tripId = tripId,
+                dayIndex = dayIndex
+            )
+        )
     }
 }
