@@ -191,11 +191,8 @@ fun TripNotesNavGraph() {
                 tripId = tripId,
                 dayIndex = dayIndex,
                 onBackClick = {
-                    navigator.goToTripMap(tripId, dayIndex = dayIndex)
-                    android.util.Log.d(
-                        "Navvv",
-                        "dayindex = $dayIndex"
-                    )
+//                    navigator.goToTripMap(tripId, dayIndex = dayIndex)
+                    navigator.goBack()
                 },
                 viewModel = viewModel
             )

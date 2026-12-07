@@ -26,6 +26,7 @@ import kotlinx.datetime.plus
 import kotlinx.datetime.daysUntil
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import org.maplibre.compose.camera.CameraAnimation
 import org.maplibre.compose.camera.CameraPosition
 import org.maplibre.compose.camera.CameraFit
 import org.maplibre.compose.camera.CameraUpdate
@@ -47,8 +48,10 @@ import org.maplibre.spatialk.geojson.Feature
 import org.maplibre.spatialk.geojson.FeatureCollection
 import org.maplibre.spatialk.geojson.Point
 import org.maplibre.spatialk.geojson.Position
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
+
 fun TripMapScreen(
     tripId: String,
     dayIndex: Int = 0,
@@ -60,7 +63,11 @@ fun TripMapScreen(
     val trip = state.trip
 
     LaunchedEffect(tripId) {
-        viewModel.loadTrip(tripId)
+        viewModel.loadTrip(
+            tripId = tripId,
+            initialDayIndex = dayIndex,
+            forceReload = true
+        )
     }
 
     if (state.isLoading) {
@@ -111,9 +118,8 @@ fun TripMapScreen(
         }
     }
 
-    var selectedDayIndex by remember { mutableIntStateOf(dayIndex) }
-    if (dayIndex < 0 || dayIndex >= days.size)
-        selectedDayIndex = 0
+    var selectedDayIndex = state.selectedDayIndex
+        .coerceIn(0, (days.size - 1).coerceAtLeast(0))
 
     val tripPlan = remember(trip) {
         trip.routeItems
@@ -205,7 +211,11 @@ fun TripMapScreen(
                         longitude = city.lng
                     ),
                     zoom = 12.0
-                )
+                ),
+                animation = CameraAnimation.Ease {
+                    duration = 100.milliseconds
+
+                }
             )
 
             return@LaunchedEffect
@@ -216,7 +226,11 @@ fun TripMapScreen(
                 update = CameraUpdate(
                     center = points.first(),
                     zoom = 14.0
-                )
+                ),
+                animation = CameraAnimation.Ease {
+                    duration = 100.milliseconds
+
+                }
             )
 
             return@LaunchedEffect
@@ -247,7 +261,11 @@ fun TripMapScreen(
 
         mapState.animateCameraToBounds(
             boundingBox = boundingBox,
-            fit = CameraFit(fitPadding = padding)
+            fit = CameraFit(fitPadding = padding),
+            animation = CameraAnimation.Ease {
+                duration = 100.milliseconds
+
+            }
         )
     }
 
@@ -265,7 +283,7 @@ fun TripMapScreen(
                     DayTabs(
                         days = days,
                         selectedDayIndex = selectedDayIndex,
-                        onDaySelected = { selectedDayIndex = it }
+                        onDaySelected = viewModel::selectDay
                     )
                 }
             }

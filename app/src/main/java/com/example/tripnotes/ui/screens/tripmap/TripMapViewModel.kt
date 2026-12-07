@@ -17,7 +17,9 @@ import kotlinx.coroutines.launch
 data class TripMapUiState(
     val isLoading: Boolean = false,
     val trip: Trip? = null,
-    val error: String? = null
+    val error: String? = null,
+    val selectedDayIndex: Int = 0,
+    val isDayInitialized: Boolean = false
 )
 
 
@@ -36,6 +38,10 @@ class TripMapViewModel(
     private val _state = MutableStateFlow(TripMapUiState())
     val state: StateFlow<TripMapUiState> = _state.asStateFlow()
     private val placeCache = mutableMapOf<String, PlaceResult?>()
+
+    fun selectDay(dayIndex: Int) {
+        _state.value = _state.value.copy(selectedDayIndex = dayIndex)
+    }
 
     private suspend fun loadPlaces(trip: Trip) {
         trip.routeItems.forEach { item ->
@@ -62,26 +68,47 @@ class TripMapViewModel(
         return placeCache["${itemId}_$locationIndex"]
     }
 
-    fun loadTrip(tripId: String) {
-        if (_state.value.isLoading) return
+    fun loadTrip(
+        tripId: String,
+        initialDayIndex: Int = 0,
+        forceReload: Boolean = false
+    ) {
+        if (!forceReload && _state.value.isLoading) return
 
         viewModelScope.launch {
-            _state.value = TripMapUiState(isLoading = true)
+            val shouldInitializeDay = !_state.value.isDayInitialized
+
+            _state.value = _state.value.copy(
+                isLoading = true,
+                selectedDayIndex = if (shouldInitializeDay) {
+                    initialDayIndex
+                } else {
+                    _state.value.selectedDayIndex
+                },
+                isDayInitialized = true
+            )
 
             try {
                 val trip = repository.getTripById(tripId)
 
                 if (trip != null) {
+                    placeCache.clear()
                     loadPlaces(trip)
                 }
 
-                _state.value = TripMapUiState(trip = trip)
+                _state.value = _state.value.copy(
+                    isLoading = false,
+                    trip = trip,
+                    error = null
+                )
             } catch (e: Exception) {
-                _state.value = TripMapUiState(
+                _state.value = _state.value.copy(
+                    isLoading = false,
                     error = e.message ?: "Не удалось загрузить поездку"
                 )
             }
         }
     }
+
 }
 
