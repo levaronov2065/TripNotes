@@ -110,5 +110,127 @@ class TripMapViewModel(
         }
     }
 
-}
+    fun deleteRouteItem(
+        tripId: String,
+        routeItemId: String
+    ) {
+        viewModelScope.launch {
+            try {
+                repository.deleteRouteItem(
+                    tripId = tripId,
+                    routeItemId = routeItemId
+                )
 
+                loadTrip(
+                    tripId = tripId,
+                    forceReload = true
+                )
+            } catch (e: Exception) {
+                _state.value = _state.value.copy(
+                    error = e.message ?: "Не удалось удалить локацию"
+                )
+            }
+        }
+    }
+
+    fun moveRouteItem(
+        tripId: String,
+        dayIndex: Int,
+        fromIndex: Int,
+        toIndex: Int
+    ) {
+        if (fromIndex == toIndex) return
+
+        val currentTrip = _state.value.trip ?: return
+
+        val dayItems = currentTrip.routeItems
+            .filter { it.dayIndex == dayIndex }
+            .sortedBy { it.orderInDay }
+
+        if (fromIndex !in dayItems.indices || toIndex !in dayItems.indices) {
+            return
+        }
+
+        val reorderedDayItems = dayItems.toMutableList().apply {
+            val movedItem = removeAt(fromIndex)
+            add(toIndex, movedItem)
+        }
+
+        val reorderedIds = reorderedDayItems
+            .map { it.id }
+            .toSet()
+
+        val updatedItems = currentTrip.routeItems.map { item ->
+            if (item.id in reorderedIds) {
+                val newIndex = reorderedDayItems
+                    .indexOfFirst { it.id == item.id }
+
+                item.copy(orderInDay = newIndex)
+            } else {
+                item
+            }
+        }
+
+        val updatedTrip = currentTrip.copy(
+            routeItems = updatedItems
+        )
+
+        // Мгновенно обновляем UI без перезагрузки с сервера
+        _state.value = _state.value.copy(
+            trip = updatedTrip,
+            error = null
+        )
+
+        // Сохраняем в Supabase асинхронно
+        viewModelScope.launch {
+            try {
+                repository.moveRouteItem(
+                    tripId = tripId,
+                    dayIndex = dayIndex,
+                    fromIndex = fromIndex,
+                    toIndex = toIndex
+                )
+            } catch (e: Exception) {
+                _state.value = _state.value.copy(
+                    error = e.message ?: "Не удалось сохранить новый порядок"
+                )
+            }
+        }
+    }
+
+    fun getLastEndTime(dayIndex: Int): Int? {
+        val trip = state.value.trip ?: return null
+
+        val endTimes = trip.routeItems
+            .filter { it.dayIndex == dayIndex }
+            .mapNotNull { item ->
+                val start = parseTimeToMinutes(item.startTime)
+                var end = parseTimeToMinutes(item.endTime)
+
+                if (start < 0 || end < 0) {
+                    return@mapNotNull null
+                }
+
+                if (end <= start) {
+                    end += 24 * 60
+                }
+
+                end
+            }
+
+        return endTimes.maxOrNull()
+    }
+
+    private fun parseTimeToMinutes(time: String): Int {
+        val parts = time.split(":")
+
+        if (parts.size != 2) return -1
+
+        val hours = parts[0].toIntOrNull() ?: return -1
+        val minutes = parts[1].toIntOrNull() ?: return -1
+
+        if (hours !in 0..23 || minutes !in 0..59) return -1
+
+        return hours * 60 + minutes
+    }
+}

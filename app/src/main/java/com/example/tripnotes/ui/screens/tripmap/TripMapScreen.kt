@@ -3,6 +3,8 @@ package com.example.tripnotes.ui.screens.tripmap
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -13,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.tripnotes.data.models.RouteItemType
 import com.example.tripnotes.ui.theme.FromTo
@@ -37,6 +40,7 @@ import org.maplibre.compose.expressions.dsl.feature
 import org.maplibre.compose.expressions.dsl.switch
 import org.maplibre.compose.expressions.dsl.zoom
 import org.maplibre.compose.layers.CircleLayer
+import org.maplibre.compose.layers.SymbolLayer
 import org.maplibre.compose.map.MaplibreMap
 import org.maplibre.compose.map.rememberMapState
 import org.maplibre.compose.sources.GeoJsonData
@@ -48,6 +52,8 @@ import org.maplibre.spatialk.geojson.Feature
 import org.maplibre.spatialk.geojson.FeatureCollection
 import org.maplibre.spatialk.geojson.Point
 import org.maplibre.spatialk.geojson.Position
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
 import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
@@ -56,7 +62,7 @@ fun TripMapScreen(
     tripId: String,
     dayIndex: Int = 0,
     onBackClick: () -> Unit = {},
-    onAddPlaceClick: (Int) -> Unit = {},
+    onAddPlaceClick: (dayIndex: Int, lastEndTime: Int?) -> Unit = { _, _ -> },
     viewModel: TripMapViewModel
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -66,7 +72,7 @@ fun TripMapScreen(
         viewModel.loadTrip(
             tripId = tripId,
             initialDayIndex = dayIndex,
-            forceReload = true
+//            forceReload = true
         )
     }
 
@@ -133,7 +139,7 @@ fun TripMapScreen(
 
     val dayFeatures = remember(currentDayItems) {
         currentDayItems
-            .mapNotNull { item ->
+            .mapIndexedNotNull { index, item ->
                 val location = item.locations.firstOrNull()
 
                 if (location == null || location.lat == 0.0 || location.lng == 0.0) {
@@ -147,6 +153,7 @@ fun TripMapScreen(
                             )
                         ),
                         properties = buildJsonObject {
+                            put("order", index + 1).toString()
                             put(
                                 "type",
                                 when (item.type) {
@@ -182,6 +189,18 @@ fun TripMapScreen(
                 ),
                 strokeWidth = const(2.dp),
                 strokeColor = const(Color.White)
+            )
+
+            SymbolLayer(
+                id = "day-marker-numbers-$selectedDayIndex",
+                source = source,
+                textField = feature["order"].asString().cast(),
+                textSize = const(12.sp),
+                textColor = const(Color.White),
+                textHaloColor = const(Color.Black),
+                textHaloWidth = const(2.dp),
+                textAllowOverlap = const(true),
+                iconAllowOverlap = const(true)
             )
         }
     }
@@ -298,13 +317,27 @@ fun TripMapScreen(
                     color = OnBackground,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                 )
+                val lazyListState = rememberLazyListState()
+
+                val reorderableState = rememberReorderableLazyListState(lazyListState) { from, to ->
+                    viewModel.moveRouteItem(
+                        tripId = tripId,
+                        dayIndex = selectedDayIndex,
+                        fromIndex = from.index,
+                        toIndex = to.index
+                    )
+                }
 
                 LazyColumn(
+                    state = lazyListState,
                     modifier = Modifier.weight(1f),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    items(currentDayItems) { item ->
+                    itemsIndexed(
+                        currentDayItems,
+                        key = { _, item -> item.id }
+                    ) { _, item ->
                         val startPlace = viewModel.getPlace(
                             itemId = item.id,
                             locationIndex = 0
@@ -315,17 +348,37 @@ fun TripMapScreen(
                             locationIndex = 1
                         )
 
-                        RouteItemCard(
-                            item = item,
-                            startLoc = startPlace!!,
-                            endLoc = endPlace
-                        )
+                        ReorderableItem(
+                            state = reorderableState,
+                            key = item.id
+                        ) { isDragging ->
+                            RouteItemCard(
+                                item = item,
+                                startLoc = startPlace!!,
+                                endLoc = endPlace,
+                                modifier = Modifier.animateItem(),
+                                reorderScope = this,
+                                onDeleteClick = {
+                                    viewModel.deleteRouteItem(
+                                        tripId = tripId,
+                                        routeItemId = item.id
+                                    )
+                                },
+                            )
+                        }
+
                     }
                 }
 
+
                 Button(
                     onClick = {
-                        onAddPlaceClick(selectedDayIndex)
+                        val lastEndTime = viewModel.getLastEndTime(selectedDayIndex)
+
+                        onAddPlaceClick(
+                            selectedDayIndex,
+                            lastEndTime
+                        )
                     },
                     modifier = Modifier
                         .fillMaxWidth()

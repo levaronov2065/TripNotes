@@ -32,12 +32,14 @@ class Navigator(
 
     fun goToAddPlace(
         tripId: String,
-        dayIndex: Int
+        dayIndex: Int,
+        lastEndTime: Int?
     ) {
         navController.navigate(
             Routes.addPlace(
                 tripId = tripId,
-                dayIndex = dayIndex
+                dayIndex = dayIndex,
+                lastEndTime = lastEndTime
             )
         )
     }

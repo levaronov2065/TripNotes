@@ -1,16 +1,21 @@
 package com.example.tripnotes.ui.widgets
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.DirectionsBus
 import androidx.compose.material.icons.filled.DirectionsWalk
+import androidx.compose.material.icons.filled.DragHandle
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -27,14 +32,23 @@ import com.example.tripnotes.ui.theme.OnBackground
 import com.example.tripnotes.ui.theme.Primary
 import com.example.tripnotes.ui.theme.TransportColor
 import com.example.tripnotes.ui.theme.VisitAtPlaceColor
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import sh.calvin.reorderable.ReorderableCollectionItemScope
 
 @Composable
 fun RouteItemCard(
     item: RouteItem,
     startLoc: PlaceResult,
     endLoc: PlaceResult? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onDeleteClick: () -> Unit = {},
+    reorderScope: ReorderableCollectionItemScope? = null,
+    onMove: () -> Unit = {}
 ) {
+    var menuExpanded by remember { mutableStateOf(false) }
+    var showDeleteDialog by remember { mutableStateOf(false) }
+
     var (icon, iconColor) = when (item.type) {
         RouteItemType.VisitAtPlace -> Pair(Icons.Default.Place, VisitAtPlaceColor)
         RouteItemType.Transport -> Pair(Icons.Default.DirectionsBus, TransportColor)
@@ -98,7 +112,7 @@ fun RouteItemCard(
 
                 // Название стартовой локации
                 Text(
-                    text = startLoc.name,
+                    text = item.title ?: startLoc.name,
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.SemiBold,
                     color = OnBackground,
@@ -147,75 +161,81 @@ fun RouteItemCard(
                     )
                 }
             }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(
+                    onClick = onMove,
+                    modifier = reorderScope?.let { scope ->
+                        with(scope) {
+                            Modifier.draggableHandle()
+                        }
+                    } ?: Modifier
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.DragHandle,
+                        contentDescription = "Переместить"
+                    )
+                }
+
+                Box {
+                    IconButton(
+                        onClick = { menuExpanded = true }
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.MoreHoriz,
+                            contentDescription = "Действия"
+                        )
+                    }
+
+                    DropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Удалить") },
+                            onClick = {
+                                menuExpanded = false
+                                showDeleteDialog = true
+                            }
+                        )
+                    }
+                }
+
+            }
         }
     }
-}
 
-//@Preview(showBackground = true, backgroundColor = 0xFFFFFBFE)
-//@Composable
-//fun RouteItemCardPreview() {
-//    MaterialTheme {
-//        Column(
-//            modifier = Modifier.padding(16.dp),
-//            verticalArrangement = Arrangement.spacedBy(16.dp)
-//        ) {
-//            // 1. Посещение места
-//            RouteItemCard(
-//                item = RouteItem(
-//                    startTime = "10:00",
-//                    endTime = "11:30",
-//                    type = RouteItemType.VisitAtPlace,
-//                    startLocation = Location(
-//                        title = "Красная площадь",
-//                        address = "Москва, Красная площадь",
-//                        latitude = 55.7539,
-//                        longitude = 37.6208
-//                    ),
-//                    customName = "Прогулка по площади"
-//                )
-//            )
-//
-//            // 2. Транспорт (такси)
-//            RouteItemCard(
-//                item = RouteItem(
-//                    startTime = "12:30",
-//                    endTime = "13:15",
-//                    type = RouteItemType.Transport,
-//                    startLocation = Location(
-//                        title = "Автовокзал",
-//                        address = "Москва, Щёлковский автовокзал",
-//                        latitude = 55.8099,
-//                        longitude = 37.7754
-//                    ),
-//                    endLocation = Location(
-//                        title = "Музей космонавтики",
-//                        address = "Москва, проспект Мира, 111",
-//                        latitude = 55.8227,
-//                        longitude = 37.6396
-//                    ),
-//                    price = "150 ₽"
-//                )
-//            )
-//
-//            // 3. Пешком (FromAToB)
-//            RouteItemCard(
-//                item = RouteItem(
-//                    startTime = "14:00",
-//                    type = RouteItemType.FromAToB,
-//                    startLocation = Location(
-//                        title = "ВДНХ",
-//                        address = "Москва, проспект Мира, 119",
-//                        latitude = 55.8263,
-//                        longitude = 37.6377
-//                    ),
-//                    endLocation = Location(
-//                        title = "Останкинская башня",
-//                        address = "Москва, ул. Академика Королева, 15",
-//                        latitude = 55.8197,
-//                        longitude = 37.6118
-//                    )
-//                )
-//            )
-//        }
-//    }
+    if (showDeleteDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeleteDialog = false },
+            title = {
+                Text(text = "Удалить локацию?")
+            },
+            text = {
+                Text(
+                    text = "Позиция будет удалена из маршрута. Это действие нельзя отменить."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDeleteDialog = false
+                        onDeleteClick()
+                    }
+                ) {
+                    Text(text = "Удалить")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showDeleteDialog = false }
+                ) {
+                    Text(text = "Отмена")
+                }
+            }
+        )
+    }
+}
 //}

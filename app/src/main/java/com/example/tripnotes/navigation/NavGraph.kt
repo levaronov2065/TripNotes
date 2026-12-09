@@ -151,9 +151,14 @@ fun TripNotesNavGraph() {
                 tripId = tripId,
                 dayIndex = dayIndex,
                 onBackClick = { navigator.goToHome() },
-                onAddPlaceClick = { dayIndex ->
-                    navigator.goToAddPlace(tripId, dayIndex)
+                onAddPlaceClick = { dayIndex, lastEndTime ->
+                    navigator.goToAddPlace(
+                        tripId = tripId,
+                        dayIndex = dayIndex,
+                        lastEndTime = lastEndTime
+                    )
                 },
+
                 viewModel = viewModel
             )
         }
@@ -166,6 +171,10 @@ fun TripNotesNavGraph() {
                 },
                 navArgument("dayIndex") {
                     type = NavType.IntType
+                },
+                navArgument("lastEndTime") {
+                    type = NavType.IntType
+                    defaultValue = -1
                 }
             )
         ) { backStackEntry ->
@@ -177,13 +186,18 @@ fun TripNotesNavGraph() {
                 ?.getInt("dayIndex")
                 ?: return@composable
 
+            val lastEndTime = backStackEntry.arguments
+                ?.getInt("lastEndTime")
+                ?: -1
+
             val context = LocalContext.current
 
             val viewModel: AddPlaceViewModel = viewModel(
                 factory = AddPlaceViewModelFactory(
                     context = context,
                     tripId = tripId,
-                    dayIndex = dayIndex
+                    dayIndex = dayIndex,
+                    lastEndTime = lastEndTime
                 )
             )
 
@@ -191,7 +205,6 @@ fun TripNotesNavGraph() {
                 tripId = tripId,
                 dayIndex = dayIndex,
                 onBackClick = {
-//                    navigator.goToTripMap(tripId, dayIndex = dayIndex)
                     navigator.goBack()
                 },
                 viewModel = viewModel

@@ -91,7 +91,7 @@ dependencies {
     implementation("io.github.jan-tennert.supabase:postgrest-kt")
     implementation("io.ktor:ktor-client-android:3.3.2")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
-
+    implementation(libs.reorderable)
 
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))

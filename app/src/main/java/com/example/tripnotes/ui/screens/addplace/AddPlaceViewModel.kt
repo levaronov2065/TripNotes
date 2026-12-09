@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 data class AddPlaceUiState(
     val isLoading: Boolean = false,
@@ -32,24 +33,38 @@ data class AddPlaceUiState(
 class AddPlaceViewModelFactory(
     private val context: Context,
     private val tripId: String,
-    private val dayIndex: Int
+    private val dayIndex: Int,
+    private val lastEndTime: Int
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T =
         AddPlaceViewModel(
             tripsRepository = TripsRepository(context.applicationContext),
             tripId = tripId,
-            dayIndex = dayIndex
+            dayIndex = dayIndex,
+            lastEndTime = lastEndTime
         ) as T
 }
+
 
 class AddPlaceViewModel(
     private val tripsRepository: TripsRepository,
     private val tripId: String,
-    private val dayIndex: Int
+    private val dayIndex: Int,
+    lastEndTime: Int
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(AddPlaceUiState())
+    private val _state = MutableStateFlow(
+        AddPlaceUiState(
+            startTime = formatTime(
+                (if (lastEndTime == -1) 9 * 60 else lastEndTime) + 30
+            ),
+            endTime = formatTime(
+                (if (lastEndTime == -1) 9 * 60 else lastEndTime) + 30 + 90
+            )
+        )
+    )
+
     val state: StateFlow<AddPlaceUiState> = _state.asStateFlow()
 
     fun onQueryChanged(query: String) {
@@ -299,6 +314,19 @@ class AddPlaceViewModel(
             "%02d:%02d",
             newHour,
             newMinute
+        )
+    }
+
+    private fun formatTime(minutes: Int): String {
+        val normalized = ((minutes % (24 * 60)) + 24 * 60) % (24 * 60)
+
+        val hours = normalized / 60
+        val mins = normalized % 60
+
+        return String.format(
+            "%02d:%02d",
+            hours,
+            mins
         )
     }
 }

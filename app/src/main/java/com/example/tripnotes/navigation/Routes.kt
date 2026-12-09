@@ -10,7 +10,12 @@ object Routes {
 
     fun tripMap(tripId: String, dayIndex: Int = 0) = "tripmap/$tripId/$dayIndex"
 
-    const val ADD_PLACE = "add_place/{tripId}/{dayIndex}"
+    const val ADD_PLACE = "add_place/{tripId}/{dayIndex}/{lastEndTime}"
 
-    fun addPlace(tripId: String, dayIndex: Int) = "add_place/$tripId/$dayIndex"
+    fun addPlace(
+        tripId: String,
+        dayIndex: Int,
+        lastEndTime: Int?
+    ) = "add_place/$tripId/$dayIndex/${lastEndTime ?: -1}"
+
 }
