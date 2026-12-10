@@ -7,8 +7,11 @@ import androidx.lifecycle.viewModelScope
 import com.example.tripnotes.BuildConfig
 import com.example.tripnotes.api.PlaceResult
 import com.example.tripnotes.api.yandexgeo.YandexGeocoderApi
+import com.example.tripnotes.data.models.RouteItem
 import com.example.tripnotes.data.models.Trip
 import com.example.tripnotes.data.reps.TripsRepository
+import com.example.tripnotes.util.formatMinutesToTime
+import com.example.tripnotes.util.parseTimeToMinutes
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -17,11 +20,20 @@ import kotlinx.coroutines.launch
 data class TripMapUiState(
     val isLoading: Boolean = false,
     val trip: Trip? = null,
-    val error: String? = null,
+    val fatalError: String? = null,
     val selectedDayIndex: Int = 0,
-    val isDayInitialized: Boolean = false
+    val errorMessage: String? = null,
+    val isDayInitialized: Boolean = false,
+    val pendingMove: PendingMove? = null
 )
 
+data class PendingMove(
+    val routeItemId: String,
+    val targetDayIndex: Int,
+    val startTime: String,
+    val endTime: String,
+    val conflictMessage: String
+)
 
 class TripMapViewModelFactory(
     private val context: Context
@@ -38,6 +50,7 @@ class TripMapViewModel(
     private val _state = MutableStateFlow(TripMapUiState())
     val state: StateFlow<TripMapUiState> = _state.asStateFlow()
     private val placeCache = mutableMapOf<String, PlaceResult?>()
+//    private var saveReorderJob: Job? = null
 
     fun selectDay(dayIndex: Int) {
         _state.value = _state.value.copy(selectedDayIndex = dayIndex)
@@ -99,12 +112,13 @@ class TripMapViewModel(
                 _state.value = _state.value.copy(
                     isLoading = false,
                     trip = trip,
-                    error = null
+                    fatalError = null,
+                    pendingMove = null
                 )
             } catch (e: Exception) {
                 _state.value = _state.value.copy(
                     isLoading = false,
-                    error = e.message ?: "Не удалось загрузить поездку"
+                    fatalError = e.message ?: "Не удалось загрузить поездку"
                 )
             }
         }
@@ -127,13 +141,13 @@ class TripMapViewModel(
                 )
             } catch (e: Exception) {
                 _state.value = _state.value.copy(
-                    error = e.message ?: "Не удалось удалить локацию"
+                    errorMessage = e.message ?: "Не удалось удалить локацию"
                 )
             }
         }
     }
 
-    fun moveRouteItem(
+    fun reorderRouteItem(
         tripId: String,
         dayIndex: Int,
         fromIndex: Int,
@@ -156,16 +170,18 @@ class TripMapViewModel(
             add(toIndex, movedItem)
         }
 
-        val reorderedIds = reorderedDayItems
+        val recalculatedDayItems = recalculateDayTimes(
+            originalItems = dayItems,
+            reorderedItems = reorderedDayItems
+        )
+
+        val recalculatedIds = recalculatedDayItems
             .map { it.id }
             .toSet()
 
         val updatedItems = currentTrip.routeItems.map { item ->
-            if (item.id in reorderedIds) {
-                val newIndex = reorderedDayItems
-                    .indexOfFirst { it.id == item.id }
-
-                item.copy(orderInDay = newIndex)
+            if (item.id in recalculatedIds) {
+                recalculatedDayItems.first { it.id == item.id }
             } else {
                 item
             }
@@ -178,13 +194,17 @@ class TripMapViewModel(
         // Мгновенно обновляем UI без перезагрузки с сервера
         _state.value = _state.value.copy(
             trip = updatedTrip,
-            error = null
+            fatalError = null
         )
 
-        // Сохраняем в Supabase асинхронно
+        // Сохраняем в Supabase асинхронно — как раньше
         viewModelScope.launch {
             try {
-                repository.moveRouteItem(
+                android.util.Log.d(
+                    "Reorder",
+                    "writing reorder to database"
+                )
+                repository.reorderRouteItems(
                     tripId = tripId,
                     dayIndex = dayIndex,
                     fromIndex = fromIndex,
@@ -192,10 +212,150 @@ class TripMapViewModel(
                 )
             } catch (e: Exception) {
                 _state.value = _state.value.copy(
-                    error = e.message ?: "Не удалось сохранить новый порядок"
+                    fatalError = e.message ?: "Не удалось сохранить новый порядок"
                 )
             }
         }
+    }
+
+    private fun recalculateDayTimes(
+        originalItems: List<RouteItem>,
+        reorderedItems: List<RouteItem>
+    ): List<RouteItem> {
+        if (originalItems.isEmpty() || reorderedItems.isEmpty()) {
+            return reorderedItems
+        }
+
+        val originalById = originalItems.associateBy { it.id }
+
+        val durations = mutableMapOf<String, Int>()
+        val gaps = mutableMapOf<String, Int>()
+
+        for (index in originalItems.indices) {
+            val item = originalItems[index]
+
+            val start = parseTimeToMinutes(item.startTime)
+            var end = parseTimeToMinutes(item.endTime)
+
+            if (start < 0 || end < 0) {
+                return reorderedItems
+            }
+
+            if (end <= start) {
+                end += 24 * 60
+            }
+
+            durations[item.id] = end - start
+            val nextItem = originalItems.getOrNull(index + 1)
+            if (nextItem != null) {
+                val nextStart = parseTimeToMinutes(nextItem.startTime)
+
+                if (nextStart >= 0) {
+//                    gaps["${item.id}_${nextItem.id}"] =
+//                        (nextStart - end).coerceAtLeast(0)
+                    gaps[item.id] = (nextStart - end).coerceAtLeast(0)
+                }
+            }
+        }
+
+        var currentTime: Int? = null
+
+        val dayStart = originalItems
+            .map { parseTimeToMinutes(it.startTime) }
+            .filter { it >= 0 }
+            .minOrNull() ?: 0
+
+
+        return reorderedItems.mapIndexed { index, item ->
+            val original = originalById[item.id] ?: item
+            val duration = durations[item.id] ?: 90
+
+            val start = if (index == 0) {
+                dayStart
+            } else {
+                val previousItem = reorderedItems[index - 1]
+                val gap = gaps[previousItem.id] ?: 30
+
+                currentTime!! + gap
+            }
+
+            val end = start + duration
+
+            currentTime = end
+
+            item.copy(
+                orderInDay = index,
+                startTime = formatMinutesToTime(start),
+                endTime = formatMinutesToTime(end)
+            )
+        }
+    }
+
+    fun moveRouteItemToDay(
+        tripId: String,
+        routeItemId: String,
+        targetDayIndex: Int,
+        startTime: String,
+        endTime: String
+    ) {
+        viewModelScope.launch {
+            try {
+                repository.moveRouteItemToDay(
+                    tripId = tripId,
+                    routeItemId = routeItemId,
+                    targetDayIndex = targetDayIndex,
+                    startTime = startTime,
+                    endTime = endTime
+                )
+
+                loadTrip(tripId, initialDayIndex = targetDayIndex)
+            } catch (e: IllegalArgumentException) {
+                _state.value = _state.value.copy(
+                    pendingMove = PendingMove(
+                        routeItemId = routeItemId,
+                        targetDayIndex = targetDayIndex,
+                        startTime = startTime,
+                        endTime = endTime,
+                        conflictMessage = e.message ?: "Некорректное время"
+                    )
+                )
+            } catch (e: Exception) {
+                _state.value = _state.value.copy(
+                    pendingMove = PendingMove(
+                        routeItemId = routeItemId,
+                        targetDayIndex = targetDayIndex,
+                        startTime = startTime,
+                        endTime = endTime,
+                        conflictMessage = e.message
+                            ?: "Не удалось переместить активность"
+                    )
+                )
+            }
+        }
+    }
+
+    fun onMoveTimeChanged(
+        startTime: String,
+        endTime: String
+    ) {
+        val pendingMove = _state.value.pendingMove ?: return
+
+        _state.value = _state.value.copy(
+            pendingMove = pendingMove.copy(
+                startTime = startTime,
+                endTime = endTime
+            )
+        )
+    }
+
+    fun cancelMove() {
+        _state.value = _state.value.copy(
+            pendingMove = null
+        )
+    }
+
+    fun clearMessage() {
+        _state.value = _state.value.copy(errorMessage = null)
     }
 
     fun getLastEndTime(dayIndex: Int): Int? {
@@ -219,18 +379,5 @@ class TripMapViewModel(
             }
 
         return endTimes.maxOrNull()
-    }
-
-    private fun parseTimeToMinutes(time: String): Int {
-        val parts = time.split(":")
-
-        if (parts.size != 2) return -1
-
-        val hours = parts[0].toIntOrNull() ?: return -1
-        val minutes = parts[1].toIntOrNull() ?: return -1
-
-        if (hours !in 0..23 || minutes !in 0..59) return -1
-
-        return hours * 60 + minutes
     }
 }

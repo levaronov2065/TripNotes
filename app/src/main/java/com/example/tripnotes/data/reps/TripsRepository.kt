@@ -8,6 +8,7 @@ import com.example.tripnotes.data.models.RouteItem
 import com.example.tripnotes.data.models.RouteItemType
 import com.example.tripnotes.data.models.Trip
 import com.example.tripnotes.data.supabase.SupabaseClientProvider
+import com.example.tripnotes.util.parseTimeToMinutes
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.from
 
@@ -120,6 +121,7 @@ class TripsRepository(context: Context) {
 
         val dayItems = trip.routeItems
             .filter { it.dayIndex == dayIndex }
+            .sortedBy { it.startTime }
 
         val newItem = RouteItem(
             id = java.util.UUID.randomUUID().toString(),
@@ -127,16 +129,20 @@ class TripsRepository(context: Context) {
             type = RouteItemType.VisitAtPlace,
             locations = listOf(location),
             dayIndex = dayIndex,
-            orderInDay = if (dayItems.isEmpty()) {
-                0
-            } else {
-                dayItems.maxOf { it.orderInDay } + 1
-            },
+            orderInDay = 0,
             startTime = startTime,
             endTime = endTime
         )
 
-        val updatedItems = trip.routeItems + newItem
+        val sortedDayItems = (dayItems + newItem)
+            .sortedBy { it.startTime }
+            .mapIndexed { index, item ->
+                item.copy(orderInDay = index)
+            }
+
+        val updatedItems = trip.routeItems
+            .filterNot { it.dayIndex == dayIndex } + sortedDayItems
+
 
         supabase
             .from("trips")
@@ -179,7 +185,7 @@ class TripsRepository(context: Context) {
             }
     }
 
-    suspend fun moveRouteItem(
+    suspend fun reorderRouteItems(
         tripId: String,
         dayIndex: Int,
         fromIndex: Int,
@@ -234,17 +240,107 @@ class TripsRepository(context: Context) {
             }
     }
 
-    private fun parseTimeToMinutes(time: String): Int {
-        val parts = time.split(":")
+    suspend fun moveRouteItemToDay(
+        tripId: String,
+        routeItemId: String,
+        targetDayIndex: Int,
+        startTime: String,
+        endTime: String
+    ) {
+        val userId = supabase.auth.currentUserOrNull()?.id
+            ?: error("Пользователь не авторизован")
 
-        if (parts.size != 2) return -1
+        val trip = getTripById(tripId)
+            ?: error("Поездка не найдена")
 
-        val hours = parts[0].toIntOrNull() ?: return -1
-        val minutes = parts[1].toIntOrNull() ?: return -1
+        val movedItem = trip.routeItems.firstOrNull { it.id == routeItemId }
+            ?: error("Активность не найдена")
 
-        if (hours !in 0..23 || minutes !in 0..59) return -1
+        if (movedItem.dayIndex == targetDayIndex) {
+            return
+        }
 
-        return hours * 60 + minutes
+        require(startTime.isNotBlank() && endTime.isNotBlank()) {
+            "Укажите время начала и окончания"
+        }
+
+        val newStart = parseTimeToMinutes(startTime)
+        val newEnd = parseTimeToMinutes(endTime)
+
+        require(newStart >= 0 && newEnd >= 0) {
+            "Некорректное время"
+        }
+
+        require(newEnd > newStart) {
+            "Время окончания должно быть позже времени начала"
+        }
+
+        val targetStartAbsolute = targetDayIndex * 1440L + newStart
+        val targetEndAbsolute = targetDayIndex * 1440L + newEnd
+
+        val conflictingItem = trip.routeItems.firstOrNull { existing ->
+            existing.id != routeItemId &&
+                    existing.dayIndex == targetDayIndex &&
+                    run {
+                        val (existingStart, existingEnd) = routeItemInterval(existing)
+
+                        targetStartAbsolute < existingEnd &&
+                                existingStart < targetEndAbsolute
+                    }
+        }
+
+        if (conflictingItem != null) {
+            val title = conflictingItem.title
+                ?: conflictingItem.locations.firstOrNull()?.title
+                ?: "Активность"
+
+            throw IllegalArgumentException(
+                "Время накладывается на другую активность: " +
+                        "$title, ${conflictingItem.startTime} – ${conflictingItem.endTime}"
+            )
+        }
+
+        val sourceDayItems = trip.routeItems
+            .filter { it.dayIndex == movedItem.dayIndex && it.id != routeItemId }
+            .sortedBy { it.orderInDay }
+
+        val targetDayItems = trip.routeItems
+            .filter { it.dayIndex == targetDayIndex && it.id != routeItemId }
+            .sortedBy { it.orderInDay }
+
+        val updatedItems = trip.routeItems
+            .filterNot { it.id == routeItemId }
+            .map { item ->
+                if (item.dayIndex == movedItem.dayIndex) {
+                    val newIndex = sourceDayItems.indexOfFirst { it.id == item.id }
+
+                    item.copy(orderInDay = newIndex)
+                } else {
+                    item
+                }
+            } + movedItem.copy(
+            dayIndex = targetDayIndex,
+            orderInDay = if (targetDayItems.isEmpty()) {
+                0
+            } else {
+                targetDayItems.maxOf { it.orderInDay } + 1
+            },
+            startTime = startTime,
+            endTime = endTime
+        )
+
+        supabase
+            .from("trips")
+            .update(
+                {
+                    set("route_items", updatedItems)
+                }
+            ) {
+                filter {
+                    eq("id", tripId)
+                    eq("user_id", userId)
+                }
+            }
     }
 
     private fun routeItemInterval(item: RouteItem): Pair<Long, Long> {

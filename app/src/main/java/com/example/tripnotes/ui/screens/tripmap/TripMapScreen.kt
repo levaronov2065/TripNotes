@@ -2,7 +2,6 @@ package com.example.tripnotes.ui.screens.tripmap
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
@@ -30,7 +29,6 @@ import kotlinx.datetime.daysUntil
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.maplibre.compose.camera.CameraAnimation
-import org.maplibre.compose.camera.CameraPosition
 import org.maplibre.compose.camera.CameraFit
 import org.maplibre.compose.camera.CameraUpdate
 import org.maplibre.compose.expressions.dsl.asString
@@ -38,7 +36,6 @@ import org.maplibre.compose.expressions.dsl.case
 import org.maplibre.compose.expressions.dsl.const
 import org.maplibre.compose.expressions.dsl.feature
 import org.maplibre.compose.expressions.dsl.switch
-import org.maplibre.compose.expressions.dsl.zoom
 import org.maplibre.compose.layers.CircleLayer
 import org.maplibre.compose.layers.SymbolLayer
 import org.maplibre.compose.map.MaplibreMap
@@ -85,10 +82,10 @@ fun TripMapScreen(
         return
     }
 
-    if (state.error != null) {
+    if (state.fatalError != null) {
         Box(modifier = Modifier.fillMaxSize()) {
             Text(
-                text = state.error!!,
+                text = state.fatalError!!,
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier
                     .align(Alignment.Center)
@@ -320,7 +317,7 @@ fun TripMapScreen(
                 val lazyListState = rememberLazyListState()
 
                 val reorderableState = rememberReorderableLazyListState(lazyListState) { from, to ->
-                    viewModel.moveRouteItem(
+                    viewModel.reorderRouteItem(
                         tripId = tripId,
                         dayIndex = selectedDayIndex,
                         fromIndex = from.index,
@@ -357,19 +354,28 @@ fun TripMapScreen(
                                 startLoc = startPlace!!,
                                 endLoc = endPlace,
                                 modifier = Modifier.animateItem(),
+                                days = days,
+                                currentDayIndex = selectedDayIndex,
                                 reorderScope = this,
+                                onMoveToDay = { targetDayIndex ->
+                                    viewModel.moveRouteItemToDay(
+                                        tripId = tripId,
+                                        routeItemId = item.id,
+                                        targetDayIndex = targetDayIndex,
+                                        startTime = item.startTime,
+                                        endTime = item.endTime
+                                    )
+                                },
                                 onDeleteClick = {
                                     viewModel.deleteRouteItem(
                                         tripId = tripId,
                                         routeItemId = item.id
                                     )
-                                },
+                                }
                             )
                         }
-
                     }
                 }
-
 
                 Button(
                     onClick = {
@@ -387,6 +393,36 @@ fun TripMapScreen(
                     Text(text = "Добавить локацию")
                 }
             }
+        }
+
+        state.pendingMove?.let { pendingMove ->
+            MoveTimeDialog(
+                message = pendingMove.conflictMessage,
+                startTime = pendingMove.startTime,
+                endTime = pendingMove.endTime,
+                onStartTimeChanged = { startTime ->
+                    viewModel.onMoveTimeChanged(
+                        startTime = startTime,
+                        endTime = pendingMove.endTime
+                    )
+                },
+                onEndTimeChanged = { endTime ->
+                    viewModel.onMoveTimeChanged(
+                        startTime = pendingMove.startTime,
+                        endTime = endTime
+                    )
+                },
+                onConfirm = {
+                    viewModel.moveRouteItemToDay(
+                        tripId = tripId,
+                        routeItemId = pendingMove.routeItemId,
+                        targetDayIndex = pendingMove.targetDayIndex,
+                        startTime = pendingMove.startTime,
+                        endTime = pendingMove.endTime
+                    )
+                },
+                onDismiss = viewModel::cancelMove
+            )
         }
     }
 }

@@ -42,11 +42,15 @@ fun RouteItemCard(
     startLoc: PlaceResult,
     endLoc: PlaceResult? = null,
     modifier: Modifier = Modifier,
+    days: List<String> = emptyList(),
+    currentDayIndex: Int = 0,
+    onMoveToDay: (Int) -> Unit = {},
     onDeleteClick: () -> Unit = {},
     reorderScope: ReorderableCollectionItemScope? = null,
     onMove: () -> Unit = {}
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
+    var showDayMenu by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
 
     var (icon, iconColor) = when (item.type) {
@@ -191,8 +195,19 @@ fun RouteItemCard(
 
                     DropdownMenu(
                         expanded = menuExpanded,
-                        onDismissRequest = { menuExpanded = false }
+                        onDismissRequest = {
+                            menuExpanded = false
+                            showDayMenu = false
+                        }
                     ) {
+                        DropdownMenuItem(
+                            text = { Text("Перенести на другой день") },
+                            onClick = {
+                                showDayMenu = true
+                            },
+                            enabled = days.size > 1
+                        )
+
                         DropdownMenuItem(
                             text = { Text("Удалить") },
                             onClick = {
@@ -200,6 +215,28 @@ fun RouteItemCard(
                                 showDeleteDialog = true
                             }
                         )
+                    }
+
+                    DropdownMenu(
+                        expanded = showDayMenu,
+                        onDismissRequest = {
+                            showDayMenu = false
+                        }
+                    ) {
+                        days.forEachIndexed { index, dayLabel ->
+                            if (index != currentDayIndex) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Text("День ${index + 1}, $dayLabel")
+                                    },
+                                    onClick = {
+                                        menuExpanded = false
+                                        showDayMenu = false
+                                        onMoveToDay(index)
+                                    }
+                                )
+                            }
+                        }
                     }
                 }
 
