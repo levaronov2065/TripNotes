@@ -62,11 +62,17 @@ fun TripNotesNavGraph() {
                     fadeIn(animationSpec = tween(animationSpeed))
         },
         exitTransition = {
-            slideOutHorizontally(targetOffsetX = { -it / 4 }, animationSpec = tween(animationSpeed)) +
+            slideOutHorizontally(
+                targetOffsetX = { -it / 4 },
+                animationSpec = tween(animationSpeed)
+            ) +
                     fadeOut(animationSpec = tween(animationSpeed))
         },
         popEnterTransition = {
-            slideInHorizontally(initialOffsetX = { -it / 4 }, animationSpec = tween(animationSpeed)) +
+            slideInHorizontally(
+                initialOffsetX = { -it / 4 },
+                animationSpec = tween(animationSpeed)
+            ) +
                     fadeIn(animationSpec = tween(animationSpeed))
         },
         popExitTransition = {
@@ -102,7 +108,7 @@ fun TripNotesNavGraph() {
             val state by viewModel.state.collectAsStateWithLifecycle()
 
             val lifecycleOwner = LocalLifecycleOwner.current
-            DisposableEffect (lifecycleOwner) {
+            DisposableEffect(lifecycleOwner) {
                 val observer = LifecycleEventObserver { _, event ->
                     if (event == Lifecycle.Event.ON_RESUME) viewModel.loadTrips()
                 }
@@ -115,6 +121,7 @@ fun TripNotesNavGraph() {
                 onProfileClick = { navigator.goToProfile() },
                 onCreateTripClick = { navigator.goToCreateTrip() },
                 onTripClick = { tripId -> navigator.goToTripMap(tripId) },
+                onTripSettingsClick = { tripId -> navigator.goToTripSettings(tripId) },
                 onRetryClick = { viewModel.loadTrips() },
                 onDeleteTrip = { tripId -> viewModel.deleteTrip(tripId) }
             )

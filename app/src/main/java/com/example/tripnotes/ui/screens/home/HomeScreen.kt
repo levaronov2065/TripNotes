@@ -33,6 +33,7 @@ fun HomeScreen(
     onCreateTripClick: () -> Unit = {},
     onTripClick: (String) -> Unit = {},
     onRetryClick: () -> Unit = {},
+    onTripSettingsClick: (String) -> Unit = {},
     onDeleteTrip: (String) -> Unit = {}
 ) {
     val currentTrips = state.currentTrips
@@ -90,6 +91,7 @@ fun HomeScreen(
                         TripList(
                             trips = pastTrips,
                             onTripClick = onTripClick,
+                            onSettingsClick = onTripSettingsClick,
                             onDeleteClick = { trip ->
                                 tripToDelete = trip
                             }
@@ -100,6 +102,7 @@ fun HomeScreen(
                         TripList(
                             trips = currentTrips,
                             onTripClick = onTripClick,
+                            onSettingsClick = onTripSettingsClick,
                             onDeleteClick = { trip ->
                                 tripToDelete = trip
                             }
@@ -112,6 +115,7 @@ fun HomeScreen(
                         TripList(
                             trips = plannedTrips,
                             onTripClick = onTripClick,
+                            onSettingsClick = onTripSettingsClick,
                             onDeleteClick = { trip ->
                                 tripToDelete = trip
                             }
@@ -171,6 +175,7 @@ fun HomeScreen(
 private fun TripList(
     trips: List<Trip>,
     onTripClick: (String) -> Unit,
+    onSettingsClick: (String) -> Unit,
     onDeleteClick: (Trip) -> Unit
 ) {
     if (trips.isEmpty()) {
@@ -184,7 +189,7 @@ private fun TripList(
             TripCard(
                 trip = trip,
                 onClick = { onTripClick(trip.id) },
-                onSettingsClick = {},
+                onSettingsClick = { onSettingsClick(trip.id)},
                 onDeleteClick = {
                     onDeleteClick(trip)
                 }
