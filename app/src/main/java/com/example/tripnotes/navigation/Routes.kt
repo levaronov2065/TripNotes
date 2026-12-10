@@ -18,4 +18,9 @@ object Routes {
         lastEndTime: Int?
     ) = "add_place/$tripId/$dayIndex/${lastEndTime ?: -1}"
 
+    const val TRIP_SETTINGS = "trip_settings/{tripId}"
+    fun tripSettings(tripId: String) = "trip_settings/$tripId"
+
+    const val PROFILE = "profile"
+
 }

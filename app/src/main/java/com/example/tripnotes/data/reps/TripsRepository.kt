@@ -429,6 +429,95 @@ class TripsRepository(context: Context) {
             }
     }
 
+    suspend fun updateTripDates(
+        tripId: String,
+        startDate: String,
+        endDate: String
+    ) {
+        val userId = supabase.auth.currentUserOrNull()?.id
+            ?: error("Пользователь не авторизован")
+
+        supabase
+            .from("trips")
+            .update(
+                {
+                    set("start_date", startDate)
+                    set("end_date", endDate)
+                }
+            ) {
+                filter {
+                    eq("id", tripId)
+                    eq("user_id", userId)
+                }
+            }
+    }
+
+    suspend fun deleteDayAndShift(
+        tripId: String,
+        dayIndex: Int
+    ) {
+        val userId = supabase.auth.currentUserOrNull()?.id
+            ?: error("Пользователь не авторизован")
+
+        val trip = getTripById(tripId)
+            ?: error("Поездка не найдена")
+
+        val updatedItems = trip.routeItems
+            .filterNot { it.dayIndex == dayIndex } // выкинули удаляемый день
+            .map { item ->
+                if (item.dayIndex > dayIndex) {
+                    item.copy(dayIndex = item.dayIndex - 1)
+                } else {
+                    item
+                }
+            }
+            // пересчёт orderInDay внутри каждого дня после сдвига
+            .groupBy { it.dayIndex }
+            .flatMap { (_, items) ->
+                items.sortedBy { it.orderInDay }
+                    .mapIndexed { index, item -> item.copy(orderInDay = index) }
+            }
+
+        supabase
+            .from("trips")
+            .update(
+                {
+                    set("route_items", updatedItems)
+                }
+            ) {
+                filter {
+                    eq("id", tripId)
+                    eq("user_id", userId)
+                }
+            }
+    }
+
+    suspend fun deleteDaysFromIndex(
+        tripId: String,
+        fromIndex: Int
+    ) {
+        val userId = supabase.auth.currentUserOrNull()?.id
+            ?: error("Пользователь не авторизован")
+
+        val trip = getTripById(tripId)
+            ?: error("Поездка не найдена")
+
+        val updatedItems = trip.routeItems.filterNot { it.dayIndex >= fromIndex }
+
+        if (updatedItems.size == trip.routeItems.size) return // нечего обновлять
+
+        supabase
+            .from("trips")
+            .update(
+                { set("route_items", updatedItems) }
+            ) {
+                filter {
+                    eq("id", tripId)
+                    eq("user_id", userId)
+                }
+            }
+    }
+
     private fun routeItemInterval(item: RouteItem): Pair<Long, Long> {
         val start = parseTimeToMinutes(item.startTime)
         var end = parseTimeToMinutes(item.endTime)

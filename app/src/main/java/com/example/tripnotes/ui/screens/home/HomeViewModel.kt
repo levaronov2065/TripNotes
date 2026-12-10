@@ -2,12 +2,29 @@ package com.example.tripnotes.ui.screens.home
 
 import android.content.Context
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.tripnotes.data.reps.TripsRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+
+class HomeViewModelFactory(
+    private val context: Context
+) : ViewModelProvider.Factory {
+
+    @Suppress("UNCHECKED_CAST")
+    override fun <T : ViewModel> create(modelClass: Class<T>): T {
+        if (modelClass.isAssignableFrom(HomeViewModel::class.java)) {
+            return HomeViewModel(
+                repository = TripsRepository(context.applicationContext)
+            ) as T
+        }
+
+        throw IllegalArgumentException("Unknown ViewModel class")
+    }
+}
 
 class HomeViewModel(
     private val repository: TripsRepository

@@ -146,11 +146,3 @@ fun CreateTripScreen(
         }
     }
 }
-//
-//@Preview(showBackground = true, showSystemUi = true)
-//@Composable
-//fun CreateTripScreenPreview() {
-//    TripNotesTheme {
-//        CreateTripScreen()
-//    }
-//}

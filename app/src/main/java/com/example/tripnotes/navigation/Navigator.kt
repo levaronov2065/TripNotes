@@ -43,4 +43,33 @@ class Navigator(
             )
         )
     }
+
+    fun goToTripSettings(tripId: String) {
+        navController.navigate(Routes.tripSettings(tripId))
+    }
+
+    fun backToHomeClearingTripScreens() {
+        navController.navigate(Routes.HOME) {
+            popUpTo(Routes.HOME) { inclusive = false }
+            launchSingleTop = true
+        }
+    }
+
+    fun goToProfile() {
+        navController.navigate(Routes.PROFILE)
+    }
+
+    fun goToAuthClearingStack() {
+        navController.navigate(Routes.AUTH) {
+            popUpTo(0) { inclusive = true }
+            launchSingleTop = true
+        }
+    }
+
+    fun goToHomeClearingAuth() {
+        navController.navigate(Routes.HOME) {
+            popUpTo(Routes.AUTH) { inclusive = true }
+            launchSingleTop = true
+        }
+    }
 }

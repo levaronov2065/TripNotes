@@ -4,13 +4,19 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -22,6 +28,7 @@ import com.example.tripnotes.ui.theme.OnBackground
 import com.example.tripnotes.ui.theme.TransportColor
 import com.example.tripnotes.ui.theme.VisitAtPlaceColor
 import com.example.tripnotes.ui.widgets.*
+import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.plus
@@ -51,6 +58,7 @@ import org.maplibre.spatialk.geojson.Point
 import org.maplibre.spatialk.geojson.Position
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
+import kotlin.math.abs
 import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
@@ -59,6 +67,7 @@ fun TripMapScreen(
     tripId: String,
     dayIndex: Int = 0,
     onBackClick: () -> Unit = {},
+    onSettingsClick: (String) -> Unit = {},
     onAddPlaceClick: (dayIndex: Int, lastEndTime: Int?) -> Unit = { _, _ -> },
     viewModel: TripMapViewModel
 ) {
@@ -150,7 +159,7 @@ fun TripMapScreen(
                             )
                         ),
                         properties = buildJsonObject {
-                            put("order", index + 1).toString()
+                            put("order", (index + 1).toString())
                             put(
                                 "type",
                                 when (item.type) {
@@ -196,6 +205,7 @@ fun TripMapScreen(
                 textColor = const(Color.White),
                 textHaloColor = const(Color.Black),
                 textHaloWidth = const(2.dp),
+                textFont = const(listOf("Noto Sans Regular")),
                 textAllowOverlap = const(true),
                 iconAllowOverlap = const(true)
             )
@@ -290,17 +300,47 @@ fun TripMapScreen(
             modifier = Modifier.fillMaxSize(),
             state = mapState,
             overlay = {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    HeaderWithSettings(
-                        title = tripTitle,
-                        onSettingsClick = {}
-                    )
+                Box(modifier = Modifier.fillMaxSize()) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        HeaderWithSettings(
+                            title = tripTitle,
+                            onSettingsClick = {
+                                onSettingsClick(tripId)
+                            }
+                        )
+                        DayTabs(
+                            days = days,
+                            selectedDayIndex = selectedDayIndex,
+                            onDaySelected = viewModel::selectDay
+                        )
+                    }
 
-                    DayTabs(
-                        days = days,
-                        selectedDayIndex = selectedDayIndex,
-                        onDaySelected = viewModel::selectDay
-                    )
+                    val bearing = mapState.cameraPosition.bearing
+                    val scope = rememberCoroutineScope()
+
+                    if (abs(bearing) > 0.5) {
+                        FilledIconButton(
+                            onClick = {
+                                scope.launch {
+                                    mapState.animateCamera(
+                                        update = CameraUpdate(bearing = 0.0),
+                                        animation = CameraAnimation.Ease {
+                                            duration = 300.milliseconds
+                                        }
+                                    )
+                                }
+                            },
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(top = 140.dp, end = 16.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Explore,
+                                contentDescription = "Выровнять на север",
+                                modifier = Modifier.rotate(-bearing.toFloat())
+                            )
+                        }
+                    }
                 }
             }
         )

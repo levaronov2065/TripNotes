@@ -1,13 +1,15 @@
 package com.example.tripnotes.ui.widgets
 
-import android.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
@@ -27,7 +29,8 @@ private fun Header(
     onIconClick: () -> Unit = {},
     icon: ImageVector? = null,
     iconContentDescription: String? = null,
-) {
+    iconAtStart: Boolean = false,
+    ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -37,18 +40,33 @@ private fun Header(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleLarge
-        )
-
-        if (icon != null) {
+        if (iconAtStart && icon != null) {
             IconButton(onClick = onIconClick) {
                 Icon(
                     imageVector = icon,
                     contentDescription = iconContentDescription,
                     tint = MaterialTheme.colorScheme.onSurface
                 )
+            }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.weight(1f).padding(start = 8.dp)
+            )
+            Spacer(Modifier.size(48.dp)) // компенсируем ширину IconButton для центрирования
+        } else {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge
+            )
+            if (icon != null) {
+                IconButton(onClick = onIconClick) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = iconContentDescription,
+                        tint = MaterialTheme.colorScheme.onSurface
+                    )
+                }
             }
         }
     }
@@ -75,6 +93,20 @@ fun HeaderWithProfile(
         onIconClick = onProfileClick,
         icon = Icons.Default.AccountCircle,
         iconContentDescription = "Профиль"
+    )
+}
+
+@Composable
+fun HeaderWithBack(
+    title: String,
+    onBackClick: () -> Unit
+) {
+    Header(
+        title = title,
+        onIconClick = onBackClick,
+        icon = Icons.AutoMirrored.Filled.ArrowBack,
+        iconContentDescription = "Назад",
+        iconAtStart = true
     )
 }
 

@@ -15,7 +15,16 @@ private val dateFormatter = SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()).
 fun formatRange(start: Long, end: Long): String =
     "${dateFormatter.format(Date(start))} - ${dateFormatter.format(Date(end))}"
 
-/** Начало UTC-дня для значения из DatePicker. */
+
+fun formatIsoDate(iso: String): String =
+    runCatching {
+        val d = LocalDate.parse(iso)
+        dateFormatter.format(
+            Date(d.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
+        )
+    }.getOrDefault(iso)
+
+
 fun utcDayStart(millis: Long): Long =
     Instant.ofEpochMilli(millis)
         .atZone(ZoneOffset.UTC)
@@ -24,7 +33,6 @@ fun utcDayStart(millis: Long): Long =
         .toInstant()
         .toEpochMilli()
 
-/** Завтрашний день пользователя как UTC-полночь (формат DatePicker). */
 fun tomorrowUtcDayStart(): Long =
     LocalDate.now()
         .plusDays(1)
@@ -32,6 +40,14 @@ fun tomorrowUtcDayStart(): Long =
         .toInstant()
         .toEpochMilli()
 
-/** UTC-миллисекунды из DatePicker -> "yyyy-MM-dd" для колонки date в Supabase. */
 fun utcMillisToIsoDate(millis: Long): String =
     Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate().toString()
+
+fun isoDateToUtcMillis(iso: String): Long =
+    LocalDate.parse(iso)
+        .atStartOfDay(ZoneOffset.UTC)
+        .toInstant()
+        .toEpochMilli()
+
+fun utcMillisToLocalDate(millis: Long): LocalDate =
+    Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()
