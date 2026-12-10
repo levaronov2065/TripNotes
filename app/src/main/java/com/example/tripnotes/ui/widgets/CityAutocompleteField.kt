@@ -69,7 +69,6 @@ fun CityAutocompleteField(
         showDropdown = suggestions.isNotEmpty()
     }
 
-
     Column(modifier = modifier.fillMaxWidth()) {
         Box(modifier = modifier.fillMaxWidth()) {
             OutlinedTextField(

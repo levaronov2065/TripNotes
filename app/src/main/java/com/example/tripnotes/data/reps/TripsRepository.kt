@@ -17,9 +17,13 @@ class TripsRepository(context: Context) {
     private val supabase = SupabaseClientProvider.get(context)
 
     suspend fun getTrips(): List<Trip> {
-        return supabase
-            .from("trips")
-            .select()
+        if (supabase.auth.currentSessionOrNull() == null) {
+            supabase.auth.loadFromStorage()
+        }
+        val uid = supabase.auth.currentUserOrNull()?.id
+            ?: error("Пользователь не авторизован")
+        return supabase.from("trips")
+            .select { filter { eq("user_id", uid) } }
             .decodeList<Trip>()
     }
 
@@ -443,46 +447,6 @@ class TripsRepository(context: Context) {
                 {
                     set("start_date", startDate)
                     set("end_date", endDate)
-                }
-            ) {
-                filter {
-                    eq("id", tripId)
-                    eq("user_id", userId)
-                }
-            }
-    }
-
-    suspend fun deleteDayAndShift(
-        tripId: String,
-        dayIndex: Int
-    ) {
-        val userId = supabase.auth.currentUserOrNull()?.id
-            ?: error("Пользователь не авторизован")
-
-        val trip = getTripById(tripId)
-            ?: error("Поездка не найдена")
-
-        val updatedItems = trip.routeItems
-            .filterNot { it.dayIndex == dayIndex } // выкинули удаляемый день
-            .map { item ->
-                if (item.dayIndex > dayIndex) {
-                    item.copy(dayIndex = item.dayIndex - 1)
-                } else {
-                    item
-                }
-            }
-            // пересчёт orderInDay внутри каждого дня после сдвига
-            .groupBy { it.dayIndex }
-            .flatMap { (_, items) ->
-                items.sortedBy { it.orderInDay }
-                    .mapIndexed { index, item -> item.copy(orderInDay = index) }
-            }
-
-        supabase
-            .from("trips")
-            .update(
-                {
-                    set("route_items", updatedItems)
                 }
             ) {
                 filter {

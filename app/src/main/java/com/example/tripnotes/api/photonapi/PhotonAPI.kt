@@ -160,6 +160,10 @@ object PhotonApi {
             try {
                 if (conn.responseCode != 200) return@withContext emptyList()
                 val body = conn.inputStream.bufferedReader().use { it.readText() }
+                android.util.Log.d(
+                    "FoundCity",
+                    body
+                )
                 parse(body)
             } catch (e: Exception) {
                 emptyList()
