@@ -1,10 +1,12 @@
 package com.example.tripnotes.ui.screens.auth
 
-// util/AuthErrorMapper.kt
+import io.github.jan.supabase.exceptions.RestException
+
 object AuthErrorMapper {
     fun toUserMessage(e: Exception): String {
-        val code = (e as? io.github.jan.supabase.exceptions.RestException)?.error
-            ?: e.message?.lowercase() ?: ""
+        val code = (e as? RestException)?.error?.lowercase()
+            ?: e.message?.lowercase()
+            ?: ""
 
         return when {
             code.contains("user_already_exists") ||

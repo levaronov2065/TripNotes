@@ -37,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -44,6 +45,7 @@ import com.example.tripnotes.ui.screens.profilesettings.ProfileViewModel
 import com.example.tripnotes.ui.theme.OnBackground
 import com.example.tripnotes.ui.widgets.HeaderPlain
 import com.example.tripnotes.ui.widgets.HeaderWithBack
+import com.example.tripnotes.util.AppLinks
 import com.example.tripnotes.util.formatIsoDate
 import com.example.tripnotes.util.isoDateToUtcMillis
 import com.example.tripnotes.util.utcMillisToIsoDate
@@ -64,6 +66,7 @@ fun ProfileScreen(
     var showDatePicker by remember { mutableStateOf(false) }
     var showSignOutDialog by remember { mutableStateOf(false) }
 
+    val uriHandler = LocalUriHandler.current
 
     if (state.isLoading) {
         Box(Modifier.fillMaxSize()) {
@@ -169,6 +172,10 @@ fun ProfileScreen(
                     } else {
                         Text("Сохранить")
                     }
+                }
+
+                TextButton(onClick = { uriHandler.openUri(AppLinks.PRIVACY_POLICY_URL) }) {
+                    Text("Политика конфиденциальности")
                 }
 
                 OutlinedButton(
