@@ -32,7 +32,8 @@ data class PendingMove(
     val targetDayIndex: Int,
     val startTime: String,
     val endTime: String,
-    val conflictMessage: String
+    val conflictMessage: String,
+    val isTimeEdit: Boolean = false
 )
 
 class TripMapViewModelFactory(
@@ -379,5 +380,84 @@ class TripMapViewModel(
             }
 
         return endTimes.maxOrNull()
+    }
+
+    fun startEditingTime(item: RouteItem) {
+        _state.value = _state.value.copy(
+            pendingMove = PendingMove(
+                routeItemId = item.id,
+                targetDayIndex = item.dayIndex,
+                startTime = item.startTime,
+                endTime = item.endTime,
+                conflictMessage = "Измените время активности",
+                isTimeEdit = true
+            )
+        )
+    }
+
+    fun updateRouteItemTime(
+        tripId: String,
+        routeItemId: String,
+        startTime: String,
+        endTime: String
+    ) {
+        viewModelScope.launch {
+            try {
+                repository.updateRouteItemTime(
+                    tripId = tripId,
+                    routeItemId = routeItemId,
+                    startTime = startTime,
+                    endTime = endTime
+                )
+
+                _state.value = _state.value.copy(pendingMove = null)
+
+                loadTrip(tripId, initialDayIndex = _state.value.selectedDayIndex)
+            } catch (e: IllegalArgumentException) {
+                _state.value = _state.value.copy(
+                    pendingMove = PendingMove(
+                        routeItemId = routeItemId,
+                        targetDayIndex = _state.value.selectedDayIndex,
+                        startTime = startTime,
+                        endTime = endTime,
+                        conflictMessage = e.message ?: "Некорректное время",
+                        isTimeEdit = true
+                    )
+                )
+            } catch (e: Exception) {
+                _state.value = _state.value.copy(
+                    pendingMove = PendingMove(
+                        routeItemId = routeItemId,
+                        targetDayIndex = _state.value.selectedDayIndex,
+                        startTime = startTime,
+                        endTime = endTime,
+                        conflictMessage = e.message
+                            ?: "Не удалось изменить время",
+                        isTimeEdit = true
+                    )
+                )
+            }
+        }
+    }
+
+    fun confirmPendingMove(tripId: String) {
+        val pendingMove = _state.value.pendingMove ?: return
+
+        if (pendingMove.isTimeEdit) {
+            updateRouteItemTime(
+                tripId = tripId,
+                routeItemId = pendingMove.routeItemId,
+                startTime = pendingMove.startTime,
+                endTime = pendingMove.endTime
+            )
+        } else {
+            moveRouteItemToDay(
+                tripId = tripId,
+                routeItemId = pendingMove.routeItemId,
+                targetDayIndex = pendingMove.targetDayIndex,
+                startTime = pendingMove.startTime,
+                endTime = pendingMove.endTime
+            )
+        }
     }
 }

@@ -334,7 +334,7 @@ fun TripMapScreen(
                     itemsIndexed(
                         currentDayItems,
                         key = { _, item -> item.id }
-                    ) { _, item ->
+                    ) { indexInDay, item ->
                         val startPlace = viewModel.getPlace(
                             itemId = item.id,
                             locationIndex = 0
@@ -355,6 +355,7 @@ fun TripMapScreen(
                                 endLoc = endPlace,
                                 modifier = Modifier.animateItem(),
                                 days = days,
+                                indexInDay = indexInDay + 1,
                                 currentDayIndex = selectedDayIndex,
                                 reorderScope = this,
                                 onMoveToDay = { targetDayIndex ->
@@ -371,7 +372,10 @@ fun TripMapScreen(
                                         tripId = tripId,
                                         routeItemId = item.id
                                     )
-                                }
+                                },
+                                onEditTimeClick = {
+                                    viewModel.startEditingTime(item)
+                                },
                             )
                         }
                     }
@@ -413,13 +417,7 @@ fun TripMapScreen(
                     )
                 },
                 onConfirm = {
-                    viewModel.moveRouteItemToDay(
-                        tripId = tripId,
-                        routeItemId = pendingMove.routeItemId,
-                        targetDayIndex = pendingMove.targetDayIndex,
-                        startTime = pendingMove.startTime,
-                        endTime = pendingMove.endTime
-                    )
+                    viewModel.confirmPendingMove(tripId)
                 },
                 onDismiss = viewModel::cancelMove
             )

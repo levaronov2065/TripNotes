@@ -343,6 +343,92 @@ class TripsRepository(context: Context) {
             }
     }
 
+    suspend fun updateRouteItemTime(
+        tripId: String,
+        routeItemId: String,
+        startTime: String,
+        endTime: String
+    ) {
+        val userId = supabase.auth.currentUserOrNull()?.id
+            ?: error("Пользователь не авторизован")
+
+        val trip = getTripById(tripId)
+            ?: error("Поездка не найдена")
+
+        val item = trip.routeItems.firstOrNull { it.id == routeItemId }
+            ?: error("Активность не найдена")
+
+        require(startTime.isNotBlank() && endTime.isNotBlank()) {
+            "Укажите время начала и окончания"
+        }
+
+        val newStart = parseTimeToMinutes(startTime)
+        val newEnd = parseTimeToMinutes(endTime)
+
+        require(newStart >= 0 && newEnd >= 0) {
+            "Некорректное время"
+        }
+
+        require(newEnd > newStart) {
+            "Время окончания должно быть позже времени начала"
+        }
+
+        val dayOffset = item.dayIndex * 1440L
+        val newStartAbsolute = dayOffset + newStart
+        val newEndAbsolute = dayOffset + newEnd
+
+        val conflictingItem = trip.routeItems.firstOrNull { existing ->
+            existing.id != routeItemId &&
+                    existing.dayIndex == item.dayIndex &&
+                    run {
+                        val (existingStart, existingEnd) = routeItemInterval(existing)
+
+                        newStartAbsolute < existingEnd &&
+                                existingStart < newEndAbsolute
+                    }
+        }
+
+        if (conflictingItem != null) {
+            val title = conflictingItem.title
+                ?: conflictingItem.locations.firstOrNull()?.title
+                ?: "Активность"
+
+            throw IllegalArgumentException(
+                "Время накладывается на другую активность: " +
+                        "$title, ${conflictingItem.startTime} – ${conflictingItem.endTime}"
+            )
+        }
+
+        val updatedItem = item.copy(
+            startTime = startTime,
+            endTime = endTime
+        )
+
+        val sortedDayItems = trip.routeItems
+            .filter { it.dayIndex == item.dayIndex && it.id != routeItemId }
+            .plus(updatedItem)
+            .sortedBy { it.startTime }
+            .mapIndexed { index, dayItem ->
+                dayItem.copy(orderInDay = index)
+            }
+
+        val updatedItems = trip.routeItems
+            .filterNot { it.dayIndex == item.dayIndex } + sortedDayItems
+
+        supabase
+            .from("trips")
+            .update(
+                {
+                    set("route_items", updatedItems)
+                }
+            ) {
+                filter {
+                    eq("id", tripId)
+                    eq("user_id", userId)
+                }
+            }
+    }
+
     private fun routeItemInterval(item: RouteItem): Pair<Long, Long> {
         val start = parseTimeToMinutes(item.startTime)
         var end = parseTimeToMinutes(item.endTime)

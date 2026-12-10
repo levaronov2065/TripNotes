@@ -26,7 +26,7 @@ fun MoveTimeDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text(text = "Конфликт времени")
+            Text(text = "Выберите время")
         },
         text = {
             Column {

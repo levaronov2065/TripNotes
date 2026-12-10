@@ -34,6 +34,7 @@ import com.example.tripnotes.ui.theme.TransportColor
 import com.example.tripnotes.ui.theme.VisitAtPlaceColor
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import com.example.tripnotes.util.parseTimeToMinutes
 import sh.calvin.reorderable.ReorderableCollectionItemScope
 
 @Composable
@@ -43,9 +44,11 @@ fun RouteItemCard(
     endLoc: PlaceResult? = null,
     modifier: Modifier = Modifier,
     days: List<String> = emptyList(),
+    indexInDay: Int,
     currentDayIndex: Int = 0,
     onMoveToDay: (Int) -> Unit = {},
     onDeleteClick: () -> Unit = {},
+    onEditTimeClick: () -> Unit = {},
     reorderScope: ReorderableCollectionItemScope? = null,
     onMove: () -> Unit = {}
 ) {
@@ -65,6 +68,30 @@ fun RouteItemCard(
     }
 
     val timeText = "${item.startTime} – ${item.endTime}"
+
+    val durationText = remember(item.startTime, item.endTime) {
+        val start = parseTimeToMinutes(item.startTime)
+        var end = parseTimeToMinutes(item.endTime)
+
+        if (start < 0 || end < 0) {
+            null
+        } else {
+            if (end <= start) {
+                end += 24 * 60
+            }
+
+            val totalMinutes = end - start
+            val hours = totalMinutes / 60
+            val minutes = totalMinutes % 60
+
+            when {
+                hours > 0 && minutes > 0 -> "$hours ч $minutes мин"
+                hours > 0 -> "$hours ч"
+                else -> "$minutes мин"
+            }
+        }
+    }
+
 
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -96,6 +123,13 @@ fun RouteItemCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
 
+                    Text(
+                        text = "$indexInDay.",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = OnBackground
+                    )
+
                     if (timeText.isNotBlank()) {
                         Text(
                             text = timeText,
@@ -104,12 +138,21 @@ fun RouteItemCard(
                             color = OnBackground
                         )
                     }
+
                     Icon(
                         imageVector = icon,
                         contentDescription = null,
                         tint = iconColor,
                         modifier = Modifier.size(18.dp)
                     )
+
+                    durationText?.let { duration ->
+                        Text(
+                            text = duration,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = OnBackground.copy(alpha = 0.7f)
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
@@ -201,6 +244,14 @@ fun RouteItemCard(
                         }
                     ) {
                         DropdownMenuItem(
+                            text = { Text("Перенести время") },
+                            onClick = {
+                                menuExpanded = false
+                                onEditTimeClick()
+                            }
+                        )
+
+                        DropdownMenuItem(
                             text = { Text("Перенести на другой день") },
                             onClick = {
                                 showDayMenu = true
@@ -275,4 +326,3 @@ fun RouteItemCard(
         )
     }
 }
-//}
