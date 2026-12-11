@@ -14,13 +14,13 @@ plugins {
 }
 
 android {
-    namespace = "com.example.tripnotes"
+    namespace = "ru.aronovla.tripnotes"
     compileSdk {
         version = release(37)
     }
 
     defaultConfig {
-        applicationId = "com.example.tripnotes"
+        applicationId = "ru.aronovla.tripnotes"
         minSdk = 26
         targetSdk = 37
         versionCode = 1
