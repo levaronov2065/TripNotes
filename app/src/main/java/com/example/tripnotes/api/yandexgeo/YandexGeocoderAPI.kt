@@ -1,5 +1,7 @@
 package com.example.tripnotes.api.yandexgeo
 
+import androidx.compose.ui.text.toLowerCase
+import com.example.tripnotes.BuildConfig
 import com.example.tripnotes.api.CitySuggestionYandex
 import com.example.tripnotes.api.PlaceResult
 import com.example.tripnotes.api.PlaceSuggestionYandex
@@ -15,13 +17,21 @@ object YandexGeocoderApi {
 
     suspend fun suggestCities(
         query: String,
-        apiKey: String,
         limit: Int = 7
     ): List<CitySuggestionYandex> = withContext(Dispatchers.IO) {
         if (query.length < 2) return@withContext emptyList()
 
-        var connection: HttpURLConnection? = null
+        suggestCitiesRaw(query, limit)
+    }
 
+    private suspend fun suggestCitiesRaw(
+        query: String,
+        limit: Int
+    ): List<CitySuggestionYandex> = withContext(Dispatchers.IO) {
+        if (query.length < 2) return@withContext emptyList()
+        val apiKey = BuildConfig.YANDEX_GEOSUGGEST
+
+        var connection: HttpURLConnection? = null
         try {
             val encodedQuery = URLEncoder.encode(query, "UTF-8")
             val encodedKey = URLEncoder.encode(apiKey, "UTF-8")
@@ -31,7 +41,7 @@ object YandexGeocoderApi {
                         "?apikey=$encodedKey" +
                         "&text=$encodedQuery" +
                         "&lang=ru_RU" +
-//                        "&results=$limit" +
+                        "&results=$limit" +
                         "&types=country,province,locality" +
                         "&print_address=1"
             )
@@ -45,11 +55,9 @@ object YandexGeocoderApi {
                 return@withContext emptyList()
             }
 
-            val body = connection.inputStream
-                .bufferedReader()
-                .use { it.readText() }
+            val body = connection.inputStream.bufferedReader().use { it.readText() }
 
-            parser.parseSuggestions(body)
+            parser.parseCitySuggestions(body)
         } catch (_: Exception) {
             emptyList()
         } finally {
@@ -120,9 +128,10 @@ object YandexGeocoderApi {
 
     suspend fun geocodeByAddress(
         query: String,
-        apiKey: String
+//        apiKey: String
     ): PlaceResult? = withContext(Dispatchers.IO) {
         var connection: HttpURLConnection? = null
+        val apiKey = BuildConfig.YANDEX_GEOCODER
 
         try {
             val encodedQuery = URLEncoder.encode(query, "UTF-8")
@@ -137,7 +146,7 @@ object YandexGeocoderApi {
                         "&results=1"
             )
             android.util.Log.d(
-                "YandexSuggest",
+                "CitySearch",
                 url.toString()
             )
 
@@ -154,12 +163,16 @@ object YandexGeocoderApi {
                 .bufferedReader()
                 .use { it.readText() }
             android.util.Log.d(
-                "YandexSuggest",
+                "CitySearch",
                 body
             )
 
             parser.parseYandexGeocodeResponse(body)
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            android.util.Log.d(
+                "CitySearch",
+                e.message.toString()
+            )
             null
         } finally {
             connection?.disconnect()
@@ -235,6 +248,11 @@ object YandexParser {
         val longitude = parts[0].toDoubleOrNull() ?: return null
         val latitude = parts[1].toDoubleOrNull() ?: return null
 
+        android.util.Log.d(
+            "CitySearch",
+            "$latitude and $longitude are coordinates!"
+        )
+
         return PlaceResult(
             name = title.ifBlank { formattedAddress },
             address = formattedAddress,
@@ -243,7 +261,11 @@ object YandexParser {
         )
     }
 
-    fun parseSuggestions(json: String): List<CitySuggestionYandex> {
+    fun parseCitySuggestions(json: String): List<CitySuggestionYandex> {
+        android.util.Log.d(
+            "CitySearch",
+            json
+        )
         val root = JSONObject(json)
         val results = root.optJSONArray("results") ?: return emptyList()
 
@@ -253,31 +275,33 @@ object YandexParser {
             val item = results.optJSONObject(i) ?: continue
 
             val address = item.optJSONObject("address")
-            val components = address?.optJSONArray("addressComponents")
+            val components = address?.optJSONArray("component")
 
             var city = ""
             var state = ""
             var country = ""
 
+            if (city.isBlank()) {
+                val title = item.optJSONObject("title") ?: continue
+
+                city = title.optString("text", "")
+            }
+
+            if (city.isBlank()) continue
+
             if (components != null) {
                 for (j in 0 until components.length()) {
                     val component = components.optJSONObject(j) ?: continue
                     val name = component.optString("name", "")
-                    val kind = component.optString("kind", "")
+                    val kind = component.optJSONArray("kind")?.get(0).toString().uppercase()
 
                     when (kind) {
-                        "locality" -> if (city.isBlank()) city = name
-                        "province" -> if (state.isBlank()) state = name
-                        "country" -> if (country.isBlank()) country = name
+                        "LOCALITY" -> if (city.isBlank()) city = name
+                        "PROVINCE" -> if (state.isBlank()) state = name
+                        "COUNTRY" -> if (country.isBlank()) country = name
                     }
                 }
             }
-
-            if (city.isBlank()) {
-                city = item.optString("title", "")
-            }
-
-            if (city.isBlank()) continue
 
             val pos = item.optString("pos", "")
             val parts = pos.split(" ")
@@ -290,11 +314,16 @@ object YandexParser {
                     city = city,
                     state = state,
                     country = country,
-                    latitude = latitude,
-                    longitude = longitude
+                    latitude = latitude ?: 0.0,
+                    longitude = longitude ?: 0.0
                 )
             )
         }
+
+        android.util.Log.d(
+            "CitySearch",
+            suggestions.toString()
+        )
 
         return suggestions
     }

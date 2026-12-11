@@ -154,7 +154,7 @@ object PhotonApi {
             )
             val conn = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
-                connectTimeout = 5000
+                connectTimeout = 10000
                 readTimeout = 5000
             }
             try {
@@ -166,6 +166,10 @@ object PhotonApi {
                 )
                 parse(body)
             } catch (e: Exception) {
+                android.util.Log.d(
+                    "FoundCity",
+                    e.message.toString()
+                )
                 emptyList()
             } finally {
                 conn.disconnect()

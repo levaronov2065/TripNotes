@@ -132,17 +132,10 @@ fun TripNotesNavGraph() {
             val viewModel: CreateTripViewModel = viewModel(
                 factory = CreateTripViewModelFactory(ctx)
             )
-            val state by viewModel.state.collectAsStateWithLifecycle()
 
             CreateTripScreen(
                 onBackClick = { navigator.goBack() },
-                isSaving = state.isSaving,
-                error = state.error,
-                onTripCreated = { city, startDate, endDate ->
-                    viewModel.createTrip(city, startDate, endDate) {
-                        navigator.goBack()
-                    }
-                }
+                viewModel = viewModel
             )
         }
 

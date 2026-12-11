@@ -155,7 +155,7 @@ class AddPlaceViewModel(
 
                 val geocodedPlace = YandexGeocoderApi.geocodeByAddress(
                     query = searchQuery,
-                    apiKey = BuildConfig.YANDEX_GEOCODER
+//                    apiKey = BuildConfig.YANDEX_GEOCODER
                 )
 
                 if (geocodedPlace == null) {
